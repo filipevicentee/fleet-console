@@ -1,7 +1,8 @@
 import { usePolicies } from '../../api/fleet'
 import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { patchConfig } from '../../api/actions'
+import { configPatch } from './configValues'
 import { check, urlProblem } from './checks'
 
 const hostsOn = (v: FormValues) => !!v['host_status_webhook.enable_host_status_webhook']
@@ -30,10 +31,9 @@ const policyFields = (policies: { id: number; name: string }[]): FieldDef[] => [
   { name: 'failing_policies_webhook.policy_ids', label: 'Policies', input: 'multiselect', options: policies.map((p) => ({ value: p.id, label: p.name })), placeholder: 'Pick policies', required: true, showIf: policiesOn },
 ]
 
-// TODO: PATCH /api/latest/fleet/config with webhook_settings (send both webhooks each time, as Fleet does).
 const saveWith = (prefix: string, enabled: (v: FormValues) => boolean) => async (v: FormValues) => {
   if (enabled(v)) check(v, { [`${prefix}.destination_url`]: (u) => urlProblem(u, { label: 'destination URL' }) })
-  return notConnected()
+  await patchConfig(configPatch(v))
 }
 
 export default function WebhookSettings() {

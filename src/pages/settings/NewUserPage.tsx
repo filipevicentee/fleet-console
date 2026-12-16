@@ -1,14 +1,15 @@
 import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
 import type { FormValues } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { createUser } from '../../api/actions'
+import { showSecret } from '../../utils/feedback'
 import { check, passwordProblem } from './checks'
 import { userFields } from './userFields'
 
-// TODO: POST /api/latest/fleet/users/admin (create), /invites (invite) or /users/api_only (then show the API key once).
-async function createUser(v: FormValues) {
+async function save(v: FormValues) {
   check(v, { password: passwordProblem })
-  return notConnected()
+  const token = await createUser(v as Parameters<typeof createUser>[0])
+  if (token) showSecret({ title: 'API key', text: token, note: `${v.name} signs in to Fleet's API with this key. Fleet shows it only now: copy it to the password manager.` })
 }
 
 export default function NewUserPage() {
@@ -17,7 +18,7 @@ export default function NewUserPage() {
       <GenericFormPage
         fields={userFields}
         initial={{ kind: 'person', account: 'add', authentication: 'sso', global_role: 'observer' }}
-        onSave={createUser}
+        onSave={save}
         fallbackURL="/settings/users"
       />
     </NewItemPage>

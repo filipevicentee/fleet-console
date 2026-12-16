@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { Check, Download, ExternalLink } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
@@ -11,7 +12,9 @@ import Toggle from '../../components/Toggle'
 import { formatDateTime } from '../../utils/format'
 import type { ListSearch } from '../../utils/listSearch'
 import { PAGE_SIZES } from '../../utils/pagination'
-import { todo } from '../placeholder'
+import { markDone, setAutomationEnabled } from '../../api/actions'
+import { confirmAction, runAction } from '../../utils/feedback'
+import InstallOnDeviceDialog from './InstallOnDeviceDialog'
 import { forkRunResult, matchesResult, RESULT_FILTERS, runStartedBy, STARTED_BY_FILTERS } from '../scriptRuns'
 import type { AlertsSearch } from './alertsSearch'
 import {
@@ -90,6 +93,7 @@ export default function AlertsPage() {
   const automatic = automation.data?.enabled ?? false
   const runs = useScriptRuns()
   const notifications = useNotifications(show, search.type)
+  const [installFor, setInstallFor] = useState<Notification | null>(null)
 
   const tabs = (
     <SegmentedControl
@@ -126,8 +130,21 @@ export default function AlertsPage() {
                 />
               </div>
             </div>
-            {/* TODO: PUT /custom/automation (next round, with the other saves) */}
-            <Toggle checked={automatic} onChange={todo} label={automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'} />
+            <Toggle
+              checked={automatic}
+              disabled={!editable || automation.isPending}
+              onChange={(on) =>
+                confirmAction({
+                  title: on ? 'Turn automatic script runs on?' : 'Turn automatic script runs off?',
+                  description: on
+                    ? 'Policies set to run a script on failure start running it on failing devices again.'
+                    : 'No policy runs a script by itself until this is turned on again. Notifications still come.',
+                  confirmLabel: on ? 'Turn on' : 'Turn off',
+                  run: () => setAutomationEnabled(on),
+                  done: on ? 'Automatic script runs are on.' : 'Automatic script runs are off.',
+                })
+              }
+              label={automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'} />
           </div>
         }
         selectable={false}
@@ -152,6 +169,7 @@ export default function AlertsPage() {
   const open = (n: Notification) => navigate({ to: '/alerts/$id', params: { id: String(n.id) }, search: { type: n.type } })
 
   return (
+    <>
     <ListPage
       title="Alerts"
       toolbar={
@@ -192,10 +210,20 @@ export default function AlertsPage() {
       onRowClick={open}
       rowActions={(n) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => open(n) },
-        ...(editable && n.open && n.type === 'app_requested' ? [{ label: 'Install', icon: Download, onSelect: todo }] : []),
-        ...(editable && n.open ? [{ label: 'Mark as done', icon: Check, onSelect: todo }] : []),
+        ...(editable && n.open && n.type === 'app_requested' && n.host_exists ? [{ label: 'Install', icon: Download, onSelect: () => setInstallFor(n) }] : []),
+        ...(editable && n.open ? [{ label: 'Mark as done', icon: Check, onSelect: () => runAction(() => markDone([n.id]), 'Marked as done.') }] : []),
       ]}
-      bulkActions={editable ? () => [{ label: 'Mark as done', icon: Check, onSelect: todo }] : undefined}
+      bulkActions={
+        editable
+          ? (sel) => {
+              // Records cannot be marked as done: only what needs attention and is still open.
+              const ids = sel.filter((n) => n.open).map((n) => n.id)
+              return ids.length ? [{ label: ids.length < sel.length ? `Mark ${ids.length} open as done` : 'Mark as done', icon: Check, onSelect: () => runAction(() => markDone(ids), ids.length === 1 ? 'Marked as done.' : `${ids.length} marked as done.`) }] : []
+            }
+          : undefined
+      }
     />
+    {installFor && <InstallOnDeviceDialog hostId={installFor.host_id} hostName={installFor.host_name} platform={installFor.host_platform} requested={installFor.subject} onClose={() => setInstallFor(null)} />}
+    </>
   )
 }

@@ -1,3 +1,4 @@
+import type { AppSettings } from '../api/actions'
 import { FormError, type FieldDef, type FormValues } from '../utils/fields'
 
 // The kind of installer: from the chosen file, else the link's ending, else what Fleet has ('' when not known yet).
@@ -47,4 +48,19 @@ export function checkApp(values: FormValues, hasFile = false) {
   if (url && !/^https:\/\/\S+$/i.test(url)) problems.url = 'The link must start with https://.'
   if (values.file instanceof File && values.file.size > 4 * 1024 ** 3) problems.file = 'The file is larger than 4 GB.'
   if (Object.keys(problems).length) throw new FormError('Check the fields marked in red.', problems)
+}
+
+// The form's values as our fork's app settings: only what the form showed, and no empty name or version
+// (a link then gives its own).
+export function appSettings(v: FormValues): AppSettings {
+  const s: AppSettings = {}
+  if ('url' in v) s.url = String(v.url ?? '').trim()
+  if (v.name?.trim()) s.name = v.name.trim()
+  if (v.version?.trim()) s.version = v.version.trim()
+  if ('install_args' in v) s.install_args = String(v.install_args ?? '').trim()
+  if ('remove_old' in v) s.remove_old = !!v.remove_old
+  s.all_groups = !!v.all_groups
+  s.group_ids = v.all_groups ? [] : (v.groups ?? []).map(Number)
+  if ('allow_unsigned' in v) s.allow_unsigned = !!v.allow_unsigned
+  return s
 }

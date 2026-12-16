@@ -5,9 +5,26 @@ import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
 import { useGroups } from '../api/fleet'
 import { clientList } from '../utils/clientList'
-import { todo } from './placeholder'
+import { deleteGroup } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
 
 const route = getRouteApi('/groups/')
+
+// A group with policies is refused by the server: they would suddenly apply to every device.
+function askDelete(rows: Group[]) {
+  const name = rows.length === 1 ? `"${rows[0].name}"` : `${rows.length} groups`
+  confirmAction({
+    title: `Delete ${name}?`,
+    description: rows.some((g) => g.policies > 0)
+      ? 'A group that still has policies cannot be deleted: take its policies out first (Edit).'
+      : 'Their devices end up in no group.',
+    confirmLabel: 'Delete',
+    run: async () => {
+      for (const g of rows) await deleteGroup(g.id)
+    },
+    done: rows.length === 1 ? 'Group deleted.' : 'Groups deleted.',
+  })
+}
 
 export type Group = {
   id: number
@@ -57,9 +74,9 @@ export default function GroupsPage() {
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/groups/$id', params: { id: String(r.id) } }) },
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/groups/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
+        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) },
       ]}
-      bulkActions={() => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: todo }]}
+      bulkActions={(sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }]}
     />
   )
 }

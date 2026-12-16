@@ -5,15 +5,13 @@ import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
 import { withOptions } from '../../utils/fieldOptions'
 import { newPolicyDefaults, policyFields } from '../policyFields'
-import { notConnected } from '../placeholder'
+import { deletePolicies, savePolicy, type PolicyValues } from '../../api/actions'
 
 const route = getRouteApi('/policies/$id/edit')
 
 // What our fork lets change on a built-in policy: who gets it and what happens on failure.
 const BUILTIN_EDITABLE = ['groups', 'on_failure', 'script_windows', 'script_macos', 'attempts', 'wait_minutes', 'then']
 
-// TODO: PATCH /policies/{id} {name, query, description, resolution, platform}, PUT /custom/groups/{g}/policies for
-// each group that gains or loses it, PUT /custom/automation/policies/{id}; delete: POST /policies/delete {ids}.
 export default function EditPolicyPage() {
   const { id } = route.useParams()
   const policy = usePolicy(Number(id))
@@ -61,8 +59,9 @@ export default function EditPolicyPage() {
           wait_minutes: a?.wait_minutes ?? newPolicyDefaults.wait_minutes,
           then: a?.when_exhausted ?? newPolicyDefaults.then,
         }}
-        onSave={notConnected}
-        onDelete={isBuiltin ? undefined : notConnected}
+        onSave={(v) => savePolicy(p.id, v as PolicyValues, isBuiltin, a?.paused ?? false)}
+        onDelete={isBuiltin ? undefined : () => deletePolicies([p.id])}
+        fallbackURL="/policies"
         deleteMessage={`Delete the policy "${p.name}"? Its results on every device go with it.`}
       />
     </NewItemPage>

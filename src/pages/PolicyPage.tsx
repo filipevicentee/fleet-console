@@ -13,7 +13,8 @@ import DataList, { type ColumnDef } from '../components/DataList'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
 import { formatDateTime, formatRelative } from '../utils/format'
 import { PAGE_SIZES } from '../utils/pagination'
-import { todo } from './placeholder'
+import { deletePolicies } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
 import { forkRunResult } from './scriptRuns'
 
 const route = getRouteApi('/policies/$id/')
@@ -75,7 +76,6 @@ export default function PolicyPage() {
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      {/* TODO: the buttons are connected in the next round. */}
       <DetailHeader
         crumb={crumb}
         title={p.name}
@@ -85,7 +85,22 @@ export default function PolicyPage() {
           editable && (
             <>
               <Button size="sm" variant="outlined" icon={<Pencil />} onClick={() => navigate({ to: '/policies/$id/edit', params: { id } })}>Edit</Button>
-              <Button size="sm" variant="red-outlined" icon={<Trash2 />} onClick={todo}>Delete</Button>
+              <Button size="sm" variant="red-outlined" icon={<Trash2 />}
+                onClick={() =>
+                  confirmAction({
+                    title: `Delete "${p.name}"?`,
+                    description: 'Its results on every device are deleted too.',
+                    confirmLabel: 'Delete',
+                    run: async () => {
+                      await deletePolicies([p.id])
+                      navigate({ to: '/policies' })
+                    },
+                    done: 'Policy deleted.',
+                  })
+                }
+              >
+                Delete
+              </Button>
             </>
           )
         }

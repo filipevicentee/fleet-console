@@ -6,7 +6,8 @@ import Badge from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { DetailHeader, DetailState, Facts } from '../../components/Detail'
 import { formatDateTime } from '../../utils/format'
-import { todo } from '../placeholder'
+import { deleteUsers, requirePasswordReset, signOutEverywhere } from '../../api/actions'
+import { confirmAction } from '../../utils/feedback'
 
 const route = getRouteApi('/settings/users/$id/')
 
@@ -40,9 +41,9 @@ export default function UserPage() {
           isAdmin(me) && (
             <>
               <Button size="sm" variant="outlined" icon={<Pencil />} onClick={() => navigate({ to: '/settings/users/$id/edit', params: { id } })}>Edit</Button>
-              {!u.sso_enabled && !u.api_only && <Button size="sm" variant="outlined" icon={<KeyRound />} onClick={todo}>Require password reset</Button>}
-              <Button size="sm" variant="outlined" icon={<LogOut />} onClick={todo}>Sign out everywhere</Button>
-              {me?.id !== u.id && <Button size="sm" variant="red-outlined" icon={<Trash2 />} onClick={todo}>Delete</Button>}
+              {!u.sso_enabled && !u.api_only && <Button size="sm" variant="outlined" icon={<KeyRound />} onClick={() => confirmAction({ title: `Require a new password from ${u.name}?`, description: 'They are signed out and must pick a new password at their next sign-in.', confirmLabel: 'Require', run: () => requirePasswordReset(u.id), done: 'Password reset required.' })}>Require password reset</Button>}
+              <Button size="sm" variant="outlined" icon={<LogOut />} onClick={() => confirmAction({ title: `Sign ${u.name} out everywhere?`, description: u.api_only ? 'Its API key stops working: anything using it must get a new one.' : 'Every session of theirs ends.', confirmLabel: 'Sign out', run: () => signOutEverywhere(u.id), done: 'Signed out everywhere.' })}>Sign out everywhere</Button>
+              {me?.id !== u.id && <Button size="sm" variant="red-outlined" icon={<Trash2 />} onClick={() => confirmAction({ title: `Delete ${u.name}?`, description: 'They can no longer sign in to Fleet.', confirmLabel: 'Delete', run: async () => { await deleteUsers([u.id]); navigate({ to: '/settings/users' }) }, done: 'User deleted.' })}>Delete</Button>}
             </>
           )
         }

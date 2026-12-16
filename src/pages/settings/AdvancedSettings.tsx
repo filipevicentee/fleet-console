@@ -1,6 +1,7 @@
 import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { patchConfig } from '../../api/actions'
+import { configPatch } from './configValues'
 import { urlProblem, check } from './checks'
 
 // Fleet: Organization settings → Advanced options and Usage statistics (Premium-only options left out).
@@ -35,21 +36,22 @@ const server: FieldDef[] = [
   { name: 'smtp_settings.enable_start_tls', label: 'Enable STARTTLS', input: 'checkbox' },
 ]
 
-// TODO: PATCH /api/latest/fleet/config. Turning a history setting off asks first.
 async function saveServer(v: FormValues) {
   check(v, {
     'sso_settings.sso_server_url': (u) => urlProblem(u, { label: 'SSO user URL' }),
     'mdm.apple_server_url': (u) => urlProblem(u, { label: 'MDM server URL' }),
   })
-  return notConnected()
+  await patchConfig(configPatch(v))
 }
+
+const save = (v: FormValues) => patchConfig(configPatch(v))
 
 export default function AdvancedSettings() {
   return (
     <>
-      <ConfigForm title="Device lifecycle" fields={lifecycle} initial={{ 'host_expiry_settings.host_expiry_window': 30 }} onSave={notConnected} />
-      <ConfigForm title="Activity and data" fields={retention} initial={{ 'activity_expiry_settings.activity_expiry_window': 30, store_report_results: true, hosts_online_history: true }} onSave={notConnected} />
-      <ConfigForm title="Features" fields={features} initial={{ live_reports: true, scripts: true, ai_features: true }} onSave={notConnected} />
+      <ConfigForm title="Device lifecycle" fields={lifecycle} initial={{ 'host_expiry_settings.host_expiry_window': 30 }} onSave={save} />
+      <ConfigForm title="Activity and data" fields={retention} initial={{ 'activity_expiry_settings.activity_expiry_window': 30, store_report_results: true, hosts_online_history: true }} onSave={save} />
+      <ConfigForm title="Features" fields={features} initial={{ live_reports: true, scripts: true, ai_features: true }} onSave={save} />
       <ConfigForm title="Server and email" fields={server} initial={{ 'smtp_settings.verify_ssl_certs': true, 'smtp_settings.enable_start_tls': true }} onSave={saveServer} />
     </>
   )

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { AppWindow, Check, CirclePlus, Download, FileCode, Monitor, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { Button } from '../components/Button'
@@ -7,7 +8,10 @@ import OnlineChart from './home/OnlineChart'
 import { platformLabel, useNotifications, usePolicies, usedBy } from '../api/fleet'
 import { sentence, severityOf, TYPE_LABELS, type Notification } from './alerts/notificationTypes'
 import { useBanners, useNotSeen, useStats } from './home/homeData'
-import { todo } from './placeholder'
+import { markDone } from '../api/actions'
+import { canEdit, useMe } from '../api/auth'
+import { runAction } from '../utils/feedback'
+import InstallOnDeviceDialog from './alerts/InstallOnDeviceDialog'
 
 const row = 'flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-hover'
 
@@ -48,6 +52,7 @@ function Stats() {
 }
 
 function NeedsAttention() {
+  const editable = canEdit(useMe().data)
   const q = useNotifications('attention')
   const items = ((q.data?.notifications ?? []) as Notification[]).filter((n) => n.type !== 'app_requested').slice(0, 5)
   return (
@@ -66,9 +71,11 @@ function NeedsAttention() {
               </div>
               <span className="shrink-0 text-xs text-text-3">{formatRelative(a.created_at)}</span>
             </Link>
-            <Button variant="outlined" size="sm" icon={<Check />} onClick={todo}>
-              Done
-            </Button>
+            {editable && (
+              <Button variant="outlined" size="sm" icon={<Check />} onClick={() => runAction(() => markDone([a.id]), 'Marked as done.')}>
+                Done
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -77,6 +84,8 @@ function NeedsAttention() {
 }
 
 function AppRequests() {
+  const editable = canEdit(useMe().data)
+  const [installFor, setInstallFor] = useState<{ host_id: number; host_name: string; host_platform?: string; subject?: string } | null>(null)
   const q = useNotifications('attention', 'app_requested')
   const requests = (q.data?.notifications ?? []).slice(0, 3)
   return (
@@ -97,17 +106,22 @@ function AppRequests() {
             {/* What a person typed at a device: text to read and copy, never a link to click. */}
             {r.link && <div className="truncate text-xs text-text-3" title={r.link}>{r.link}</div>}
             {r.detail && <p className="line-clamp-2 text-sm text-text-2">{r.detail}</p>}
-            <div className="flex gap-2">
-              <Button size="sm" icon={<Download />} onClick={todo}>
-                Install on this device
-              </Button>
-              <Button variant="outlined" size="sm" onClick={todo}>
-                Done
-              </Button>
-            </div>
+            {editable && (
+              <div className="flex gap-2">
+                {r.host_exists && (
+                  <Button size="sm" icon={<Download />} onClick={() => setInstallFor(r)}>
+                    Install on this device
+                  </Button>
+                )}
+                <Button variant="outlined" size="sm" onClick={() => runAction(() => markDone([r.id]), 'Marked as done.')}>
+                  Done
+                </Button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
+      {installFor && <InstallOnDeviceDialog hostId={installFor.host_id} hostName={installFor.host_name} platform={installFor.host_platform} requested={installFor.subject} onClose={() => setInstallFor(null)} />}
     </Card>
   )
 }

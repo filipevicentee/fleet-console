@@ -1,12 +1,11 @@
 import GenericFormPage from '../components/GenericFormPage'
 import NewItemPage from '../components/NewItemPage'
-import { notConnected } from './placeholder'
+import { createPolicy, type PolicyValues } from '../api/actions'
 import { useAutomation, useGroups } from '../api/fleet'
 import { withOptions } from '../utils/fieldOptions'
 import { newPolicyDefaults, policyFields } from './policyFields'
 
-// TODO: POST /api/latest/fleet/policies with { name, query, description, resolution, platform: platform.join(',') },
-// then our groups and "On failure" calls with the new policy's id.
+// Fleet's policy, then our groups and "On failure".
 export default function NewPolicyPage() {
   const groups = useGroups()
   const automation = useAutomation()
@@ -19,7 +18,7 @@ export default function NewPolicyPage() {
   })
   return (
     <NewItemPage parent={{ label: 'Policies', to: '/policies' }} title="New policy">
-      <GenericFormPage fields={fields} initial={newPolicyDefaults} onSave={notConnected} fallbackURL="/policies" />
+      <GenericFormPage fields={fields} initial={newPolicyDefaults} onSave={async (v) => void (await createPolicy(v as PolicyValues))} fallbackURL="/policies" />
     </NewItemPage>
   )
 }

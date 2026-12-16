@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { ExternalLink, Network, Pencil, RefreshCw } from 'lucide-react'
 import { platformLabel, useGroupAssignments, useGroups, useHosts, usedBy, type Host } from '../api/fleet'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
-import { todo } from './placeholder'
+import { refetchHosts } from '../api/actions'
+import { runAction } from '../utils/feedback'
+import GroupPickerDialog from './device/GroupPickerDialog'
 
 const route = getRouteApi('/devices/')
 
@@ -35,6 +38,8 @@ export default function DevicesPage() {
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
   const hosts = useHosts(search)
+  const [moving, setMoving] = useState<number[] | null>(null)
+  const refetch = (ids: number[]) => runAction(() => refetchHosts(ids), ids.length === 1 ? 'Refetch asked for.' : `Refetch asked for on ${ids.length} devices.`)
   const groups = useGroups()
   const assignments = useGroupAssignments()
   const groupName = (hostId: number) => {
@@ -45,6 +50,7 @@ export default function DevicesPage() {
   const openDevice = (d: Device) => navigate({ to: '/devices/$id', params: { id: String(d.id) } })
 
   return (
+    <>
     <ListPage
       title="Devices"
       exportName="devices.csv"
@@ -61,13 +67,15 @@ export default function DevicesPage() {
       rowActions={(d) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => openDevice(d) },
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/devices/$id/edit', params: { id: String(d.id) } }) },
-        { label: 'Change group', icon: Network, onSelect: todo },
-        { label: 'Refetch', icon: RefreshCw, onSelect: todo },
+        { label: 'Change group', icon: Network, onSelect: () => setMoving([d.id]) },
+        { label: 'Refetch', icon: RefreshCw, onSelect: () => refetch([d.id]) },
       ]}
-      bulkActions={() => [
-        { label: 'Change group', icon: Network, onSelect: todo },
-        { label: 'Refetch', icon: RefreshCw, onSelect: todo },
+      bulkActions={(sel) => [
+        { label: 'Change group', icon: Network, onSelect: () => setMoving(sel.map((d) => d.id)) },
+        { label: 'Refetch', icon: RefreshCw, onSelect: () => refetch(sel.map((d) => d.id)) },
       ]}
     />
+    {moving && <GroupPickerDialog hostIds={moving} onClose={() => setMoving(null)} />}
+    </>
   )
 }

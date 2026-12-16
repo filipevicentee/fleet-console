@@ -1,0 +1,379 @@
+import { api, apiText, withQuery } from './client'
+import { refresh } from './queryClient'
+import type { GroupAssignments } from './fleet'
+
+// Every change the app makes in Fleet. Each one reads again what it changed.
+
+const form = (parts: [string, string | Blob, string?][]) => {
+  const f = new FormData()
+  // Order matters to our fork's upload: it reads the parts as they arrive.
+  for (const [name, value, fileName] of parts) {
+    if (fileName && value instanceof Blob) f.append(name, value, fileName)
+    else f.append(name, value)
+  }
+  return f
+}
+
+// --- Devices ----------------------------------------------------------------
+
+export async function setDisplayName(hostId: number, name: string) {
+  await api('PUT', `/custom/hosts/${hostId}/name`, { name })
+  await refresh(['host', hostId], ['hosts'])
+}
+
+// Fleet free can set the email ("custom" source); removing it is our fork's.
+export async function setUsedBy(hostId: number, email: string) {
+  if (email.trim()) await api('PUT', `/hosts/${hostId}/device_mapping`, { email: email.trim(), source: 'custom' })
+  else await api('DELETE', `/custom/hosts/${hostId}/used_by`)
+  await refresh(['host', hostId], ['hosts'])
+}
+
+export async function setHostGroup(hostId: number, groupId: number | null) {
+  await api('PUT', `/custom/hosts/${hostId}/group`, { group_id: groupId })
+  await refresh(['groups'], ['host', hostId])
+}
+
+// Several devices at once: into a group in one call; out of their groups one by one.
+export async function setHostsGroup(hostIds: number[], groupId: number | null) {
+  if (groupId) await api('POST', `/custom/groups/${groupId}/hosts`, { host_ids: hostIds })
+  else for (const id of hostIds) await api('PUT', `/custom/hosts/${id}/group`, { group_id: null })
+  await refresh(['groups'], ['hosts'])
+}
+
+export async function refetchHosts(hostIds: number[]) {
+  for (const id of hostIds) await api('POST', `/hosts/${id}/refetch`)
+  await refresh(...hostIds.map((id) => ['host', id]))
+}
+
+export async function deleteHosts(hostIds: number[]) {
+  if (hostIds.length === 1) await api('DELETE', `/hosts/${hostIds[0]}`)
+  else await api('POST', '/hosts/delete', { ids: hostIds })
+  await refresh(['hosts'], ['host_summary'], ['groups'])
+}
+
+export async function hostAction(hostId: number, action: 'restart' | 'shutdown') {
+  await api('POST', `/custom/hosts/${hostId}/actions/${action}`)
+  await refresh(['host', hostId, 'script_activities'])
+}
+
+export async function runScript(hostId: number, scriptId: number) {
+  const res = await api<{ execution_id: string }>('POST', '/scripts/run', { host_id: hostId, script_id: scriptId })
+  await refresh(['host', hostId, 'script_activities'])
+  return res.execution_id
+}
+
+export type PasswordChange = {
+  id: number; username: string; force_change: boolean; typed: boolean; sign_out: boolean
+  sign_out_result?: 'done' | 'not_signed_in' | 'started' | 'failed' | 'unknown'
+  status: 'pending' | 'ready' | 'done' | 'expired' | 'failed' | 'canceled'; detail?: string; note?: string
+  requested_by: string; requested_at: string; changed_at?: string; readable_until?: string
+}
+export type PasswordOverview = { host_id: number; supported: boolean; configured: boolean; accounts: string[] | null; latest: PasswordChange | null; keep_hours: number }
+
+export const passwordStatus = (hostId: number) => api<PasswordOverview>('GET', `/custom/hosts/${hostId}/password`)
+
+// An empty password: the device makes a random one, readable here afterwards. A typed one is never kept.
+export async function changePassword(hostId: number, v: { username: string; force_change: boolean; password: string; sign_out: boolean }) {
+  const res = await api<PasswordOverview>('POST', `/custom/hosts/${hostId}/password`, { ...v, password: v.password || undefined })
+  await refresh(['host', hostId])
+  return res
+}
+
+// Recorded on the server as a view, with the user's name.
+export const revealPassword = (hostId: number, changeId: number) =>
+  api<{ username: string; password: string }>('POST', `/custom/hosts/${hostId}/password/reveal`, { change_id: changeId })
+
+// `confirm` must be the device's name exactly as the server knows it.
+export async function lockHost(hostId: number, confirm: string) {
+  await api('POST', `/custom/hosts/${hostId}/lock`, { confirm })
+  await refresh(['host', hostId])
+}
+export async function eraseHost(hostId: number, confirm: string) {
+  await api('POST', `/custom/hosts/${hostId}/erase`, { confirm })
+  await refresh(['host', hostId])
+}
+export async function withdrawLock(hostId: number) {
+  await api('POST', `/custom/hosts/${hostId}/lock/cancel`)
+  await refresh(['host', hostId])
+}
+export async function withdrawErase(hostId: number) {
+  await api('POST', `/custom/hosts/${hostId}/erase/cancel`)
+  await refresh(['host', hostId])
+}
+export async function dismissErase(hostId: number) {
+  await api('POST', `/custom/hosts/${hostId}/erase/dismiss`)
+  await refresh(['host', hostId], ['notifications'])
+}
+
+// replace: a new key although Fleet holds one; else turn BitLocker on and store the key.
+export async function runRecoveryKeyScript(hostId: number, replace: boolean) {
+  await api('POST', `/custom/hosts/${hostId}/recovery_key/run`, { replace })
+  await refresh(['host', hostId])
+}
+
+export const revealArchivedKey = (id: number) =>
+  api<{ keys: { recovery_key_id: string; recovery_password: string }[] | null }>('POST', `/custom/recovery_keys/archive/${id}/reveal`)
+
+// --- Groups ------------------------------------------------------------------
+
+export async function createGroup(v: { name: string; description: string }) {
+  const res = await api<{ group: { id: number } }>('POST', '/custom/groups', { name: v.name, description: v.description ?? '' })
+  await refresh(['groups'])
+  return res.group.id
+}
+
+export async function saveGroup(
+  id: number,
+  v: { name: string; description: string; policy_ids: number[]; enroll_secret: string | null },
+  before: { policy_ids: number[]; enroll_secret: string | null },
+) {
+  await api('PATCH', `/custom/groups/${id}`, { name: v.name, description: v.description ?? '' })
+  const same = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x))
+  if (!same(v.policy_ids ?? [], before.policy_ids)) await api('PUT', `/custom/groups/${id}/policies`, { policy_ids: v.policy_ids ?? [] })
+  if ((v.enroll_secret || null) !== before.enroll_secret) await api('PUT', `/custom/groups/${id}/enroll_secret`, { secret_id: v.enroll_secret || null })
+  await refresh(['groups'], ['enroll_secrets'], ['policies'])
+}
+
+// Refused while the group still has policies: they would suddenly apply to every device.
+export async function deleteGroup(id: number) {
+  await api('DELETE', `/custom/groups/${id}`)
+  await refresh(['groups'], ['enroll_secrets'])
+}
+
+// --- Policies ----------------------------------------------------------------
+
+export type PolicyValues = {
+  name: string; query: string; description: string; resolution: string; platform: string[]; groups: number[]
+  on_failure: 'check' | 'notify' | 'script'; script_windows: string | null; script_macos: string | null
+  attempts: number; wait_minutes: number; then: 'notify' | 'nothing'
+}
+
+// Groups keep the list of their policies: every group that gains or loses this one gets its new list.
+async function setPolicyGroups(policyId: number, groupIds: number[]) {
+  const a = await api<GroupAssignments>('GET', '/custom/groups/assignments')
+  const before = a.policy_groups[String(policyId)] ?? []
+  const touched = [...new Set([...before, ...groupIds])].filter((g) => before.includes(g) !== groupIds.includes(g))
+  for (const g of touched) {
+    const current = Object.entries(a.policy_groups).filter(([, gs]) => gs.includes(g)).map(([p]) => Number(p))
+    const next = groupIds.includes(g) ? [...new Set([...current, policyId])] : current.filter((p) => p !== policyId)
+    await api('PUT', `/custom/groups/${g}/policies`, { policy_ids: next })
+  }
+}
+
+// The server checks every field even when only "check" or "notify" is chosen: send the defaults then.
+async function setPolicyAutomation(policyId: number, v: PolicyValues, paused = false) {
+  const script = v.on_failure === 'script'
+  await api('PUT', `/custom/automation/policies/${policyId}`, {
+    action: v.on_failure ?? 'check',
+    script_windows: (script && v.script_windows) || '',
+    script_macos: (script && v.script_macos) || '',
+    attempts: script ? Number(v.attempts) : 1,
+    wait_minutes: script ? Number(v.wait_minutes) : 60,
+    when_exhausted: script ? v.then : 'notify',
+    paused,
+  })
+}
+
+// Fleet's own fields only: on Fleet free any Premium field, even false, is refused.
+const fleetPolicy = (v: PolicyValues) => ({
+  name: v.name, query: v.query, description: v.description ?? '', resolution: v.resolution ?? '', platform: (v.platform ?? []).join(','),
+})
+
+export async function createPolicy(v: PolicyValues) {
+  const { policy } = await api<{ policy: { id: number } }>('POST', '/policies', fleetPolicy(v))
+  await setPolicyGroups(policy.id, v.groups ?? [])
+  await setPolicyAutomation(policy.id, v)
+  await refresh(['policies'], ['groups'], ['automation'])
+  return policy.id
+}
+
+// A built-in policy keeps its name and query: only its groups and "On failure" are saved.
+export async function savePolicy(id: number, v: PolicyValues, builtin: boolean, paused: boolean) {
+  if (!builtin) await api('PATCH', `/policies/${id}`, fleetPolicy(v))
+  await setPolicyGroups(id, v.groups ?? [])
+  await setPolicyAutomation(id, v, paused)
+  await refresh(['policies'], ['groups'], ['automation'])
+}
+
+export async function deletePolicies(ids: number[]) {
+  await api('POST', '/policies/delete', { ids })
+  await refresh(['policies'], ['groups'], ['automation'])
+}
+
+export async function setAutomationEnabled(enabled: boolean) {
+  await api('PUT', '/custom/automation', { enabled })
+  await refresh(['automation'])
+}
+
+// --- Scripts -----------------------------------------------------------------
+
+// Fleet keeps a script as a file: the file's name is the script's name.
+export async function createScript(name: string, text: string) {
+  const res = await api<{ script_id: number }>('POST', '/scripts', form([['script', new Blob([text], { type: 'text/plain' }), name]]))
+  await refresh(['scripts'], ['automation'])
+  return res.script_id
+}
+export async function updateScript(id: number, name: string, text: string) {
+  await api('PATCH', `/scripts/${id}`, form([['script', new Blob([text], { type: 'text/plain' }), name]]))
+  await refresh(['scripts'])
+}
+export async function deleteScripts(ids: number[]) {
+  for (const id of ids) await api('DELETE', `/scripts/${id}`)
+  await refresh(['scripts'], ['automation'])
+}
+
+// --- App catalog -------------------------------------------------------------
+
+export type AppSettings = {
+  name?: string; version?: string; install_args?: string; all_groups?: boolean; group_ids?: number[]; url?: string; remove_old?: boolean; allow_unsigned?: boolean
+}
+
+// With a file: one upload (settings first, then the file). With only a link: the server downloads it to check it.
+export async function createApp(settings: AppSettings, file: File | null) {
+  const res = file
+    ? await api<{ app: { id: number } }>('POST', '/custom/apps', form([['settings', JSON.stringify(settings)], ['file', file, file.name]]))
+    : await api<{ app: { id: number } }>('POST', '/custom/apps/link', { ...settings, allow_unsigned: undefined })
+  await refresh(['apps'])
+  return res.app.id
+}
+
+export async function saveApp(id: number, settings: AppSettings, file: File | null) {
+  await api('PATCH', `/custom/apps/${id}`, { ...settings, allow_unsigned: undefined })
+  if (file) await api('POST', `/custom/apps/${id}/file`, form([['settings', JSON.stringify({ allow_unsigned: settings.allow_unsigned })], ['file', file, file.name]]))
+  await refresh(['apps'])
+}
+
+export async function deleteApps(ids: number[]) {
+  for (const id of ids) await api('DELETE', `/custom/apps/${id}`)
+  await refresh(['apps'])
+}
+
+export async function removeAppFile(id: number) {
+  await api('DELETE', `/custom/apps/${id}/file`)
+  await refresh(['apps'])
+}
+
+export async function installApp(appId: number, hostId: number) {
+  await api('POST', `/custom/apps/${appId}/install`, { host_id: hostId })
+  await refresh(['host', hostId], ['script_runs'])
+}
+
+// --- Notifications -----------------------------------------------------------
+
+export async function markDone(ids: number[]) {
+  for (const id of ids) await api('POST', `/custom/notifications/${id}/done`)
+  await refresh(['notifications'])
+}
+
+// --- Users -------------------------------------------------------------------
+
+type Role = 'admin' | 'maintainer' | 'observer'
+
+// Returns the API key of an API-only user: Fleet shows it this once.
+export async function createUser(v: { kind: 'person' | 'api'; account: 'add' | 'invite'; name: string; email: string; authentication: 'sso' | 'password'; password: string; global_role: Role }) {
+  let token: string | undefined
+  if (v.kind === 'api') {
+    token = (await api<{ token: string }>('POST', '/users/api_only', { name: v.name, global_role: v.global_role })).token
+  } else if (v.account === 'invite') {
+    await api('POST', '/invites', { name: v.name, email: v.email, global_role: v.global_role, sso_enabled: v.authentication === 'sso' })
+  } else {
+    const sso = v.authentication === 'sso'
+    // A password IT made up is temporary: the person picks their own at the first sign-in.
+    await api('POST', '/users/admin', { name: v.name, email: v.email, global_role: v.global_role, sso_enabled: sso, ...(sso ? {} : { password: v.password, admin_forced_password_reset: true }) })
+  }
+  await refresh(['users'])
+  return token
+}
+
+// An email changed by an admin waits for the person to confirm it (Fleet emails them), so it is only sent when changed.
+export async function saveUser(id: number, v: { name: string; email?: string; authentication?: 'sso' | 'password'; global_role: Role }, beforeEmail: string) {
+  await api('PATCH', `/users/${id}`, {
+    name: v.name,
+    global_role: v.global_role,
+    ...(v.authentication ? { sso_enabled: v.authentication === 'sso' } : {}),
+    ...(v.email && v.email !== beforeEmail ? { email: v.email } : {}),
+  })
+  await refresh(['users'])
+}
+
+// Invites have negative ids in the users list.
+export async function deleteUsers(ids: number[]) {
+  for (const id of ids) await api('DELETE', id < 0 ? `/invites/${-id}` : `/users/${id}`)
+  await refresh(['users'])
+}
+export async function requirePasswordReset(id: number) {
+  await api('POST', `/users/${id}/require_password_reset`, { require: true })
+  await refresh(['users'])
+}
+export const signOutEverywhere = (id: number) => api('DELETE', `/users/${id}/sessions`)
+
+// --- Enroll secrets ----------------------------------------------------------
+
+// Our fork names a secret by its SHA-256.
+async function secretId(secret: string) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// Fleet saves the whole list of secrets at once.
+async function writeSecrets(change: (list: string[]) => string[]) {
+  const { spec } = await api<{ spec: { secrets: { secret: string }[] | null } }>('GET', '/spec/enroll_secret')
+  await api('POST', '/spec/enroll_secret', { spec: { secrets: change((spec.secrets ?? []).map((s) => s.secret)).map((secret) => ({ secret })) } })
+}
+
+export async function addEnrollSecret(secret: string, groupId: number | null) {
+  await writeSecrets((list) => [...list, secret])
+  if (groupId) await api('PUT', `/custom/groups/${groupId}/enroll_secret`, { secret_id: await secretId(secret) })
+  await refresh(['enroll_secrets'], ['groups'])
+}
+
+export async function setSecretGroup(id: string, groupId: number | null, beforeGroupId: number | null) {
+  if (beforeGroupId && beforeGroupId !== groupId) await api('PUT', `/custom/groups/${beforeGroupId}/enroll_secret`, { secret_id: null })
+  if (groupId && groupId !== beforeGroupId) await api('PUT', `/custom/groups/${groupId}/enroll_secret`, { secret_id: id })
+  await refresh(['enroll_secrets'], ['groups'])
+}
+
+export async function deleteEnrollSecret(secret: string) {
+  await writeSecrets((list) => list.filter((s) => s !== secret))
+  await refresh(['enroll_secrets'], ['groups'])
+}
+
+// --- Settings ----------------------------------------------------------------
+
+export async function patchConfig(patch: Record<string, unknown>) {
+  await api('PATCH', '/config', patch)
+  await refresh(['config'])
+}
+
+export async function uploadLogo(file: File, mode: 'light' | 'dark') {
+  await api('PUT', withQuery('/logo', { mode }), form([['logo', file, file.name]]))
+  await refresh(['config'])
+}
+
+// Fleet sends the request to fleetdm.com to be signed; the answer is the file to upload to Apple, in base64.
+export async function downloadApnsCsr() {
+  const { csr } = await api<{ csr: string }>('GET', '/mdm/apple/request_csr')
+  const bytes = Uint8Array.from(atob(csr), (c) => c.charCodeAt(0))
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'fleet-mdm-apple.csr' })
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export async function uploadApnsCertificate(file: File) {
+  await api('POST', '/mdm/apple/apns_certificate', form([['certificate', file, file.name]]))
+  await refresh(['config'], ['apns'])
+}
+
+export async function deleteApnsCertificate() {
+  await api('DELETE', '/mdm/apple/apns_certificate')
+  await refresh(['config'], ['apns'])
+}
+
+// Not a change: the script's text, saved as a file.
+export async function downloadScript(id: number, name: string) {
+  const text = await apiText(withQuery(`/scripts/${id}`, { alt: 'media' }))
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  URL.revokeObjectURL(url)
+}

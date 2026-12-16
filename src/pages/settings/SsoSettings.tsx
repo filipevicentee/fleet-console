@@ -1,6 +1,7 @@
 import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { patchConfig } from '../../api/actions'
+import { configPatch } from './configValues'
 import { check, urlProblem } from './checks'
 
 const on = (v: FormValues) => !!v['sso_settings.enable_sso']
@@ -16,7 +17,6 @@ const fields: FieldDef[] = [
   { name: 'sso_settings.enable_sso_idp_login', label: 'Allow sign-in started from the identity provider', input: 'checkbox', showIf: on },
 ]
 
-// TODO: PATCH /api/latest/fleet/config with sso_settings (values trimmed).
 async function save(v: FormValues) {
   if (on(v)) {
     check(v, {
@@ -25,7 +25,8 @@ async function save(v: FormValues) {
       'sso_settings.idp_image_url': (u) => urlProblem(u, { label: 'image URL' }),
     })
   }
-  return notConnected()
+  const trimmed = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() : x])) as FormValues
+  await patchConfig(configPatch(trimmed))
 }
 
 export default function SsoSettings() {

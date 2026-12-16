@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { Check, Download } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
+import { markDone } from '../../api/actions'
+import { runAction } from '../../utils/feedback'
+import InstallOnDeviceDialog from './InstallOnDeviceDialog'
 import { useNotifications, useScriptRuns, type ScriptRun } from '../../api/fleet'
 import Badge from '../../components/Badge'
 import { Button } from '../../components/Button'
@@ -9,7 +12,6 @@ import Card from '../../components/Card'
 import DataList, { type ColumnDef } from '../../components/DataList'
 import { DetailHeader, DetailState, Facts, type Fact } from '../../components/Detail'
 import { formatDateTime, formatRelative } from '../../utils/format'
-import { todo } from '../placeholder'
 import { forkRunResult, runStartedBy } from '../scriptRuns'
 import { sentence, severityOf, SEVERITY_BADGE, statusText, TYPE_LABELS, type Notification } from './notificationTypes'
 
@@ -56,6 +58,7 @@ export default function NotificationPage() {
   const { type } = route.useSearch()
   const { data: me } = useMe()
   const list = useNotifications('all', type)
+  const [installing, setInstalling] = useState(false)
   const n = (list.data?.notifications as Notification[] | null | undefined)?.find((x) => String(x.id) === id)
   const crumb = { label: 'Alerts', to: '/alerts' as const }
   if (!n) return <DetailState crumb={crumb} query={{ isPending: list.isPending, error: list.error }} noun="notification" />
@@ -100,13 +103,12 @@ export default function NotificationPage() {
           editable &&
           n.open && (
             <>
-              {/* TODO: next round, with the other actions */}
-              {n.type === 'app_requested' && (
-                <Button size="sm" icon={<Download />} onClick={todo}>
+              {n.type === 'app_requested' && n.host_exists && (
+                <Button size="sm" icon={<Download />} onClick={() => setInstalling(true)}>
                   Install on this device
                 </Button>
               )}
-              <Button size="sm" variant="outlined" icon={<Check />} onClick={todo}>
+              <Button size="sm" variant="outlined" icon={<Check />} onClick={() => runAction(() => markDone([n.id]), 'Marked as done.')}>
                 Mark as done
               </Button>
             </>
@@ -115,6 +117,7 @@ export default function NotificationPage() {
       />
       <Facts items={facts} />
       {n.host_id > 0 && <RelatedRuns n={n} />}
+      {installing && <InstallOnDeviceDialog hostId={n.host_id} hostName={n.host_name} platform={n.host_platform} requested={n.subject} onClose={() => setInstalling(false)} />}
     </div>
   )
 }

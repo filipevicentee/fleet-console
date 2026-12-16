@@ -1,6 +1,7 @@
 import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { patchConfig, uploadLogo } from '../../api/actions'
+import { configPatch } from './configValues'
 import { check, urlProblem } from './checks'
 
 // Fleet: Organization settings → Organization info, Fleet web address.
@@ -19,16 +20,17 @@ const addressFields: FieldDef[] = [
   },
 ]
 
-// TODO: PATCH /api/latest/fleet/config with org_info; logos go to Fleet's logo API one by one afterwards.
+// The logos go to Fleet's logo upload, one by one, after the rest.
 async function saveInfo(v: FormValues) {
   check(v, { 'org_info.contact_url': (u) => urlProblem(u, { label: 'support URL' }) })
-  return notConnected()
+  await patchConfig(configPatch(v, ['logo_light', 'logo_dark']))
+  if (v.logo_light instanceof File) await uploadLogo(v.logo_light, 'light')
+  if (v.logo_dark instanceof File) await uploadLogo(v.logo_dark, 'dark')
 }
 
-// TODO: PATCH /api/latest/fleet/config with server_settings.server_url.
 async function saveAddress(v: FormValues) {
   check(v, { 'server_settings.server_url': (u) => urlProblem(u, { label: 'web address' }) })
-  return notConnected()
+  await patchConfig(configPatch(v))
 }
 
 export default function OrganizationSettings() {

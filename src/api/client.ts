@@ -36,10 +36,11 @@ async function request(method: string, path: string, body?: unknown) {
   const res = await fetch(BASE + path, {
     method,
     headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      // A form (file upload) sets its own content type with the part boundary.
+      ...(body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
   const text = await res.text()
   let data: unknown = undefined

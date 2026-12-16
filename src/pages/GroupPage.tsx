@@ -8,7 +8,9 @@ import Card from '../components/Card'
 import DataList, { type ColumnDef } from '../components/DataList'
 import { DetailHeader, DetailState, Facts } from '../components/Detail'
 import { PAGE_SIZES } from '../utils/pagination'
-import { todo } from './placeholder'
+import { deleteGroup } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
+import AddDevicesDialog from './device/AddDevicesDialog'
 
 const route = getRouteApi('/groups/$id/')
 
@@ -35,6 +37,7 @@ export default function GroupPage() {
   const secrets = useEnrollSecrets()
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
+  const [adding, setAdding] = useState(false)
   const crumb = { label: 'Groups', to: '/groups' as const }
   if (!group.data) return <DetailState crumb={crumb} query={group} noun="group" />
 
@@ -46,7 +49,6 @@ export default function GroupPage() {
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      {/* TODO: the buttons are connected in the next round. */}
       <DetailHeader
         crumb={crumb}
         title={g.name}
@@ -54,7 +56,22 @@ export default function GroupPage() {
           editable && (
             <>
               <Button size="sm" variant="outlined" icon={<Pencil />} onClick={() => navigate({ to: '/groups/$id/edit', params: { id } })}>Edit</Button>
-              <Button size="sm" variant="red-outlined" icon={<Trash2 />} onClick={todo}>Delete</Button>
+              <Button size="sm" variant="red-outlined" icon={<Trash2 />}
+                onClick={() =>
+                  confirmAction({
+                    title: `Delete "${g.name}"?`,
+                    description: g.policy_count ? 'It still has policies: take them out first (Edit), or they would apply to every device.' : 'Its devices end up in no group.',
+                    confirmLabel: 'Delete',
+                    run: async () => {
+                      await deleteGroup(g.id)
+                      navigate({ to: '/groups' })
+                    },
+                    done: 'Group deleted.',
+                  })
+                }
+              >
+                Delete
+              </Button>
             </>
           )
         }
@@ -81,7 +98,7 @@ export default function GroupPage() {
           emptyDescription="Devices in it get only the policies that are in no group."
         />
       </Card>
-      <Card title={`Devices · ${hosts.length}`} controls={editable && <Button size="sm" variant="outlined" icon={<Plus />} onClick={todo}>Add devices</Button>}>
+      <Card title={`Devices · ${hosts.length}`} controls={editable && <Button size="sm" variant="outlined" icon={<Plus />} onClick={() => setAdding(true)}>Add devices</Button>}>
         <DataList
           rows={hosts.slice((page - 1) * per, page * per)}
           columns={hostColumns}
@@ -92,6 +109,7 @@ export default function GroupPage() {
           pagination={hosts.length > PAGE_SIZES[0] ? { page, perPage: per, total: hosts.length, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } } : undefined}
         />
       </Card>
+      {adding && <AddDevicesDialog groupId={g.id} groupName={g.name} onClose={() => setAdding(false)} />}
     </div>
   )
 }

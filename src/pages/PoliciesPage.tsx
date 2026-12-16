@@ -3,11 +3,22 @@ import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
-import { platformLabel, useAutomation, useGroupAssignments, useGroups, usePolicies } from '../api/fleet'
+import { platformLabel, useAutomation, useGroupAssignments, useGroups, usePolicies, useBuiltinPolicyIds } from '../api/fleet'
 import { clientList } from '../utils/clientList'
-import { todo } from './placeholder'
+import { deletePolicies } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
 
 const route = getRouteApi('/policies/')
+
+function askDelete(rows: Policy[]) {
+  confirmAction({
+    title: rows.length === 1 ? `Delete "${rows[0].name}"?` : `Delete ${rows.length} policies?`,
+    description: 'Their results on every device are deleted too.',
+    confirmLabel: 'Delete',
+    run: () => deletePolicies(rows.map((p) => p.id)),
+    done: rows.length === 1 ? 'Policy deleted.' : 'Policies deleted.',
+  })
+}
 
 export type Policy = {
   id: number
@@ -52,6 +63,8 @@ export default function PoliciesPage() {
   const groups = useGroups()
   const assignments = useGroupAssignments()
   const automation = useAutomation()
+  // Built-in policies are turned off on their own page, never deleted here.
+  const builtin = new Set(useBuiltinPolicyIds().data ?? [])
   const groupNames = (id: number) =>
     (assignments.data?.policy_groups[String(id)] ?? []).map((g) => groups.data?.find((x) => x.id === g)?.name).filter((n): n is string => !!n)
   const all: Policy[] = (policies.data ?? []).map((p) => ({
@@ -83,9 +96,12 @@ export default function PoliciesPage() {
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/policies/$id', params: { id: String(r.id) } }) },
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/policies/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
+        ...(builtin.has(r.id) ? [] : [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) }]),
       ]}
-      bulkActions={() => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: todo }]}
+      bulkActions={(sel) => {
+        const own = sel.filter((p) => !builtin.has(p.id))
+        return own.length ? [{ label: own.length < sel.length ? `Delete ${own.length} (not built-in)` : 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(own) }] : []
+      }}
     />
   )
 }

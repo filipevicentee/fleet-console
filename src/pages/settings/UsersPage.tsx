@@ -5,9 +5,22 @@ import ListPage from '../../components/ListPage'
 import type { ListSearch } from '../../utils/listSearch'
 import { useUsers } from '../../api/fleet'
 import { clientList } from '../../utils/clientList'
-import { todo } from '../placeholder'
+import { useMe } from '../../api/auth'
+import { deleteUsers, requirePasswordReset, signOutEverywhere } from '../../api/actions'
+import { confirmAction } from '../../utils/feedback'
 
 const route = getRouteApi('/settings/users/')
+
+function askDelete(rows: FleetUser[]) {
+  const invites = rows.every((u) => u.status === 'invite_pending')
+  confirmAction({
+    title: rows.length === 1 ? `Delete ${rows[0].name}?` : `Delete ${rows.length} users?`,
+    description: invites ? 'The invite link stops working.' : 'They can no longer sign in to Fleet.',
+    confirmLabel: 'Delete',
+    run: () => deleteUsers(rows.map((u) => u.id)),
+    done: rows.length === 1 ? 'Deleted.' : `${rows.length} deleted.`,
+  })
+}
 
 export type FleetUser = {
   id: number
@@ -47,6 +60,7 @@ export default function UsersPage() {
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
   const users = useUsers()
+  const { data: me } = useMe()
   const role = (r: string | null) => (r === 'admin' || r === 'maintainer' ? r : 'observer') as FleetUser['global_role']
   const all: FleetUser[] = [
     ...(users.data?.users ?? []).map((u) => ({ id: u.id, name: u.name, email: u.api_only ? null : u.email, global_role: role(u.global_role), status: 'active' as const, api_only: u.api_only, sso_enabled: u.sso_enabled })),
@@ -73,11 +87,26 @@ export default function UsersPage() {
       rowActions={(u) => [
         ...(u.status === 'invite_pending' ? [] : [{ label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/settings/users/$id', params: { id: String(u.id) } }) }]),
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/settings/users/$id/edit', params: { id: String(u.id) } }), disabled: u.status === 'invite_pending' },
-        { label: 'Require password reset', icon: KeyRound, onSelect: todo, disabled: u.sso_enabled || u.api_only || u.status === 'invite_pending' },
-        { label: 'Sign out everywhere', icon: LogOut, onSelect: todo, disabled: u.status === 'invite_pending' },
-        { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
+        {
+          label: 'Require password reset',
+          icon: KeyRound,
+          disabled: u.sso_enabled || u.api_only || u.status === 'invite_pending',
+          onSelect: () =>
+            confirmAction({ title: `Require a new password from ${u.name}?`, description: 'They are signed out and must pick a new password at their next sign-in.', confirmLabel: 'Require', run: () => requirePasswordReset(u.id), done: 'Password reset required.' }),
+        },
+        {
+          label: 'Sign out everywhere',
+          icon: LogOut,
+          disabled: u.status === 'invite_pending',
+          onSelect: () => confirmAction({ title: `Sign ${u.name} out everywhere?`, description: u.api_only ? 'Its API key stops working: anything using it must get a new one.' : 'Every session of theirs ends.', confirmLabel: 'Sign out', run: () => signOutEverywhere(u.id), done: 'Signed out everywhere.' }),
+        },
+        // Fleet does not let you delete yourself.
+        ...(u.id === me?.id ? [] : [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([u]) }]),
       ]}
-      bulkActions={() => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: todo }]}
+      bulkActions={(sel) => {
+        const others = sel.filter((u) => u.id !== me?.id)
+        return others.length ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(others) }] : []
+      }}
     />
   )
 }

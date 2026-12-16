@@ -8,7 +8,8 @@ import Card from '../components/Card'
 import DataList, { type ColumnDef } from '../components/DataList'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
 import { formatDateTime, formatRelative } from '../utils/format'
-import { todo } from './placeholder'
+import { deleteScripts } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
 import { forkRunResult, runStartedBy } from './scriptRuns'
 
 const route = getRouteApi('/scripts/$id/')
@@ -59,9 +60,25 @@ export default function ScriptPage() {
             <Button size="sm" variant="outlined" icon={<Download />} disabled={!contents.data} onClick={() => contents.data && download(s.name, contents.data)}>
               Download
             </Button>
-            {/* TODO: next round */}
             {canEdit(me) && <Button size="sm" variant="outlined" icon={<Pencil />} onClick={() => navigate({ to: '/scripts/$id/edit', params: { id } })}>Edit</Button>}
-            {canEdit(me) && <Button size="sm" variant="red-outlined" icon={<Trash2 />} onClick={todo}>Delete</Button>}
+            {canEdit(me) && (
+              <Button size="sm" variant="red-outlined" icon={<Trash2 />}
+                onClick={() =>
+                  confirmAction({
+                    title: `Delete "${s.name}"?`,
+                    description: 'Runs already waiting on devices are called off.',
+                    confirmLabel: 'Delete',
+                    run: async () => {
+                      await deleteScripts([s.id])
+                      navigate({ to: '/scripts' })
+                    },
+                    done: 'Script deleted.',
+                  })
+                }
+              >
+                Delete
+              </Button>
+            )}
           </>
         }
       />

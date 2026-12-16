@@ -1,0 +1,64 @@
+// Results of actions started from menus and dialogs, shown for a few seconds at the bottom right,
+// and the "are you sure?" step before one. Both live in Root, so any page can use them.
+
+type Toast = { id: number; text: string; error: boolean }
+export type { Toast }
+let toasts: Toast[] = []
+let nextId = 1
+const toastListeners = new Set<() => void>()
+export const setToasts = (next: Toast[]) => {
+  toasts = next
+  toastListeners.forEach((l) => l())
+}
+
+export function toast(text: string, error = false) {
+  const id = nextId++
+  setToasts([...toasts, { id, text, error }])
+  setTimeout(() => setToasts(toasts.filter((t) => t.id !== id)), error ? 8000 : 4000)
+}
+
+export const toastError = (err: unknown) => toast(err instanceof Error ? err.message : 'Something went wrong.', true)
+
+type Confirm = { title: string; description: string; confirmLabel?: string; run: () => Promise<unknown>; done?: string }
+let pending: Confirm | null = null
+const confirmListeners = new Set<() => void>()
+export const setPending = (c: Confirm | null) => {
+  pending = c
+  confirmListeners.forEach((l) => l())
+}
+
+// Asks first; on yes runs the action and says how it went (`done` as a toast).
+export const confirmAction = (c: Confirm) => setPending(c)
+
+// Runs an action straight away and says how it went.
+export async function runAction(run: () => Promise<unknown>, done?: string) {
+  try {
+    await run()
+    if (done) toast(done)
+    return true
+  } catch (err) {
+    toastError(err)
+    return false
+  }
+}
+
+const subscribe = (set: Set<() => void>) => (l: () => void) => {
+  set.add(l)
+  return () => set.delete(l)
+}
+export const subscribeToasts = subscribe(toastListeners)
+export const subscribeConfirm = subscribe(confirmListeners)
+export const currentToasts = () => toasts
+export const currentConfirm = () => pending
+
+
+// Something Fleet shows only once (an API-only user's key): stays until closed, with a copy button.
+type Secret = { title: string; text: string; note: string }
+let secret: Secret | null = null
+const secretListeners = new Set<() => void>()
+export const showSecret = (s: Secret | null) => {
+  secret = s
+  secretListeners.forEach((l) => l())
+}
+export const subscribeSecret = subscribe(secretListeners)
+export const currentSecret = () => secret

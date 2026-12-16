@@ -1,6 +1,7 @@
 import ConfigForm from './ConfigForm'
 import type { FieldDef } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { patchConfig } from '../../api/actions'
+import { configPatch } from './configValues'
 
 const EXAMPLE = `config:
   options:
@@ -21,7 +22,7 @@ const fields: FieldDef[] = [
   },
 ]
 
-// TODO: PATCH /api/latest/fleet/config with the whole agent_options object (parsed from the YAML).
+// Fleet checks the options and refuses ones it does not know.
 export default function AgentOptionsSettings() {
-  return <ConfigForm fields={fields} onSave={notConnected} />
+  return <ConfigForm fields={fields} onSave={(v) => patchConfig(configPatch(v))} />
 }

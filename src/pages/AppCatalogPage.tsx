@@ -5,9 +5,20 @@ import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
 import { useApps } from '../api/fleet'
 import { clientList } from '../utils/clientList'
-import { todo } from './placeholder'
+import { deleteApps } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
 
 const route = getRouteApi('/app-catalog/')
+
+function askRemove(rows: CatalogApp[]) {
+  confirmAction({
+    title: rows.length === 1 ? `Remove "${rows[0].name}"?` : `Remove ${rows.length} apps?`,
+    description: 'Installs still waiting are called off. Nothing is uninstalled from devices.',
+    confirmLabel: 'Remove',
+    run: () => deleteApps(rows.map((a) => a.id)),
+    done: rows.length === 1 ? 'App removed.' : 'Apps removed.',
+  })
+}
 
 export type CatalogApp = {
   id: number
@@ -80,9 +91,9 @@ export default function AppCatalogPage() {
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/app-catalog/$id', params: { id: String(r.id) } }) },
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/app-catalog/$id/edit', params: { id: String(r.id) } }) },
         { label: 'Replace file', icon: FileUp, onSelect: () => navigate({ to: '/app-catalog/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Remove', icon: Trash2, destructive: true, onSelect: todo },
+        { label: 'Remove', icon: Trash2, destructive: true, onSelect: () => askRemove([r]) },
       ]}
-      bulkActions={() => [{ label: 'Remove', icon: Trash2, destructive: true, onSelect: todo }]}
+      bulkActions={(sel) => [{ label: 'Remove', icon: Trash2, destructive: true, onSelect: () => askRemove(sel) }]}
     />
   )
 }

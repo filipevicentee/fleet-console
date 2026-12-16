@@ -3,12 +3,11 @@ import { useScript, useScriptContents } from '../../api/fleet'
 import { DetailState } from '../../components/Detail'
 import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
-import { notConnected } from '../placeholder'
+import { deleteScripts, updateScript } from '../../api/actions'
 import { scriptEditFields } from '../scriptFields'
 
 const route = getRouteApi('/scripts/$id/edit')
 
-// TODO: PATCH /scripts/{id} (multipart: the new text as a file with the script's name); delete: DELETE /scripts/{id}.
 export default function EditScriptPage() {
   const { id } = route.useParams()
   const script = useScript(Number(id))
@@ -22,8 +21,9 @@ export default function EditScriptPage() {
       <GenericFormPage
         fields={scriptEditFields}
         initial={{ id: s.id, script: contents.data }}
-        onSave={notConnected}
-        onDelete={notConnected}
+        onSave={(v) => updateScript(s.id, s.name, v.script)}
+        onDelete={() => deleteScripts([s.id])}
+        fallbackURL="/scripts"
         deleteMessage={`Delete the script "${s.name}"? Runs already done keep their results.`}
       />
     </NewItemPage>

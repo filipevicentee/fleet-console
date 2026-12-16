@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { api, apiText, withQuery } from './client'
+import { api, ApiError, apiText, withQuery } from './client'
 
 // --- Fleet's own data -------------------------------------------------------
 
@@ -124,6 +124,22 @@ export const useApnsDaysLeft = (enabled: boolean) =>
     retry: false,
   })
 
+// The Apple push certificate. Fleet answers 400 when Apple MDM is off: that is "no certificate", not an error.
+export type Apns = { common_name: string; serial_number: string; issuer: string; renew_date: string }
+export const useApns = () =>
+  useQuery({
+    queryKey: ['apns', 'details'],
+    queryFn: async () => {
+      try {
+        return await api<Apns>('GET', '/apns')
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 400) return null
+        throw e
+      }
+    },
+    retry: false,
+  })
+
 // --- Our fork's endpoints (/custom/...) -------------------------------------
 
 export type Group = { id: number; name: string; description: string; host_count: number; policy_count: number; has_enroll_secret?: boolean }
@@ -169,22 +185,26 @@ export const useKeyArchive = (query: string) =>
 type Lock = { status: 'pending' | 'locked' | 'failed' | 'canceled' | 'unclear'; picked_up_at?: string; unlocked_at?: string; not_restarted?: boolean; can_withdraw?: boolean }
 type Erase = { status: 'pending' | 'accepted' | 'failed' | 'canceled' | 'unclear'; picked_up_at?: string; outcome?: string; can_withdraw?: boolean }
 export const useLockStatus = (hostId: number, enabled: boolean) =>
-  useQuery({ queryKey: ['host', hostId, 'lock'], queryFn: () => api<{ can_lock: boolean; latest: Lock | null; key_problem?: string }>('GET', `/custom/hosts/${hostId}/lock`), enabled, retry: false })
+  useQuery({ queryKey: ['host', hostId, 'lock'], queryFn: () => api<{ can_lock: boolean; name: string; latest: Lock | null; key_problem?: string }>('GET', `/custom/hosts/${hostId}/lock`), enabled, retry: false })
 export const useEraseStatus = (hostId: number, enabled: boolean) =>
-  useQuery({ queryKey: ['host', hostId, 'erase'], queryFn: () => api<{ latest: Erase | null }>('GET', `/custom/hosts/${hostId}/erase`), enabled, retry: false })
+  useQuery({ queryKey: ['host', hostId, 'erase'], queryFn: () => api<{ can_erase: boolean; name: string; latest: Erase | null }>('GET', `/custom/hosts/${hostId}/erase`), enabled, retry: false })
 
-// The marker next to a device's name, as the fork's host page shows it.
-export function markerOf(lock?: Lock | null, erase?: Erase | null): { label: string; color: 'yellow' | 'red'; withdrawable: boolean } | null {
-  if (erase?.status === 'pending') return { label: erase.picked_up_at ? 'Erase picked up' : 'Erase pending', color: 'yellow', withdrawable: !!erase.can_withdraw }
-  if (erase?.status === 'unclear') return { label: 'Erase not confirmed', color: 'yellow', withdrawable: false }
-  if (erase?.status === 'accepted' && erase.outcome !== 'returned' && erase.outcome !== 'dismissed')
-    return { label: erase.outcome === 'still_there' ? 'Erase did not go through' : 'Erase accepted', color: erase.outcome === 'still_there' ? 'yellow' : 'red', withdrawable: false }
-  if (lock?.status === 'pending') return { label: lock.picked_up_at ? 'Lock picked up' : 'Lock pending', color: 'yellow', withdrawable: !!lock.can_withdraw }
+// The marker next to a device's name, as the fork's host page shows it, and what clicking it does.
+export type MarkerAction = 'withdraw_lock' | 'withdraw_erase' | 'dismiss_erase' | null
+export function markerOf(lock?: Lock | null, erase?: Erase | null): { label: string; color: 'yellow' | 'red'; action: MarkerAction } | null {
+  if (erase?.status === 'pending') return { label: erase.picked_up_at ? 'Erase picked up' : 'Erase pending', color: 'yellow', action: erase.can_withdraw ? 'withdraw_erase' : null }
+  if (erase?.status === 'unclear') return { label: 'Erase not confirmed', color: 'yellow', action: null }
+  if (erase?.status === 'accepted' && erase.outcome !== 'returned' && erase.outcome !== 'dismissed') {
+    return erase.outcome === 'still_there'
+      ? { label: 'Erase did not go through', color: 'yellow', action: 'dismiss_erase' }
+      : { label: 'Erase accepted', color: 'red', action: null }
+  }
+  if (lock?.status === 'pending') return { label: lock.picked_up_at ? 'Lock picked up' : 'Lock pending', color: 'yellow', action: lock.can_withdraw ? 'withdraw_lock' : null }
   const locked = !!lock && (lock.status === 'locked' || lock.status === 'unclear') && !lock.unlocked_at
   if (!locked) return null
-  if (lock.status === 'unclear') return { label: 'Lock not confirmed', color: 'yellow', withdrawable: false }
-  if (lock.not_restarted) return { label: 'Locked, not restarted', color: 'yellow', withdrawable: false }
-  return { label: 'Locked', color: 'red', withdrawable: false }
+  if (lock.status === 'unclear') return { label: 'Lock not confirmed', color: 'yellow', action: null }
+  if (lock.not_restarted) return { label: 'Locked, not restarted', color: 'yellow', action: null }
+  return { label: 'Locked', color: 'red', action: null }
 }
 
 export type Notification = {

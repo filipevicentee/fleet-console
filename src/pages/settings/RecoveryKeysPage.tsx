@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { Eye } from 'lucide-react'
 import type { ColumnDef } from '../../components/DataList'
@@ -6,7 +7,7 @@ import { formatDateTime, formatRelative } from '../../utils/format'
 import type { ListSearch } from '../../utils/listSearch'
 import { useKeyArchive } from '../../api/fleet'
 import { clientList } from '../../utils/clientList'
-import { todo } from '../placeholder'
+import ArchivedKeyDialog from './ArchivedKeyDialog'
 
 const route = getRouteApi('/settings/recovery-keys')
 
@@ -40,6 +41,7 @@ export default function RecoveryKeysPage() {
 
   // The server searches by serial number, name or key ID.
   const archive = useKeyArchive(search.q ?? '')
+  const [showing, setShowing] = useState<ArchivedKey | null>(null)
   const all: ArchivedKey[] = (archive.data ?? []).map((k) => ({
     id: k.id,
     device: k.host_name || k.computer || k.hostname || `Device ${k.id}`,
@@ -51,6 +53,7 @@ export default function RecoveryKeysPage() {
   const { rows, total } = clientList(all, { ...search, q: undefined }, () => [])
 
   return (
+    <>
     <ListPage
       title="Recovery key archive"
       parent={{ label: 'Settings', to: '/settings' }}
@@ -65,7 +68,10 @@ export default function RecoveryKeysPage() {
       error={archive.error}
       noun="keys"
       emptyHint="When a device with a stored recovery key is deleted from Fleet, its key is kept here."
-      rowActions={() => [{ label: 'Show key', icon: Eye, onSelect: todo }]}
+      onRowClick={setShowing}
+      rowActions={(k) => [{ label: 'Show key', icon: Eye, onSelect: () => setShowing(k) }]}
     />
+    {showing && <ArchivedKeyDialog id={showing.id} device={showing.device} keyId={showing.key_id} onClose={() => setShowing(null)} />}
+    </>
   )
 }

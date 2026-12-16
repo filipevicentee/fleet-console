@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Copy, Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { runRecoveryKeyScript } from '../../api/actions'
 import { revealRecoveryKey, useRecoveryKey } from '../../api/fleet'
+import { runAction } from '../../utils/feedback'
 import { Button } from '../../components/Button'
 import Card from '../../components/Card'
 import { formatDateTime, formatRelative } from '../../utils/format'
@@ -9,7 +11,8 @@ const AUTO_HIDE_MS = 60_000
 const BLANK = '000000-000000-000000-000000-000000-000000-000000-000000'
 
 // BitLocker recovery key Fleet holds for this device. Every reveal is recorded under Alerts.
-export default function RecoveryKeyCard({ hostId, canReveal, onReplace }: { hostId: number; canReveal: boolean; onReplace: () => void }) {
+// While the device is locked its key must stay as it is: the key is what opens it.
+export default function RecoveryKeyCard({ hostId, canReveal, onReplace, locked }: { hostId: number; canReveal: boolean; onReplace: () => void; locked: boolean }) {
   const status = useRecoveryKey(hostId, true)
   const [revealed, setRevealed] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -66,7 +69,7 @@ export default function RecoveryKeyCard({ hostId, canReveal, onReplace }: { host
               Copy key
             </Button>
             {canReveal && (
-              <Button size="sm" variant="outlined" icon={<RefreshCw />} disabled={status.data?.busy} onClick={onReplace}>
+              <Button size="sm" variant="outlined" icon={<RefreshCw />} disabled={status.data?.busy || locked} onClick={onReplace}>
                 Replace key
               </Button>
             )}
@@ -75,7 +78,11 @@ export default function RecoveryKeyCard({ hostId, canReveal, onReplace }: { host
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-text-3">
           Fleet holds no key for this device.
-          {canReveal && <Button size="sm" disabled={status.data?.busy} onClick={onReplace}>Turn on BitLocker and store the key</Button>}
+          {canReveal && (
+            <Button size="sm" disabled={status.data?.busy || locked} onClick={() => runAction(() => runRecoveryKeyScript(hostId, false), 'The device turns BitLocker on and sends its key when it is next online.')}>
+              Turn on BitLocker and store the key
+            </Button>
+          )}
         </div>
       )}
     </Card>

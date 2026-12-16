@@ -4,7 +4,8 @@ import { CirclePlus, Copy, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
 import DataList, { type ColumnDef } from '../../components/DataList'
 import NewItemPage from '../../components/NewItemPage'
 import { useEnrollSecrets, useGroups } from '../../api/fleet'
-import { todo } from '../placeholder'
+import { deleteEnrollSecret } from '../../api/actions'
+import { confirmAction } from '../../utils/feedback'
 
 export type EnrollSecret = { id: string; secret: string; group: string | null; created_at: string }
 
@@ -67,7 +68,19 @@ export default function EnrollSecretsPage() {
         onRowClick={(s) => navigate({ to: '/settings/enroll-secrets/$id/edit', params: { id: s.id } })}
         rowActions={(s) => [
           { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/settings/enroll-secrets/$id/edit', params: { id: s.id } }) },
-          { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
+          {
+            label: 'Delete',
+            icon: Trash2,
+            destructive: true,
+            onSelect: () =>
+              confirmAction({
+                title: 'Delete this enroll secret?',
+                description: `Installers built with it can no longer enroll new devices${s.group ? `, and ${s.group} no longer gets devices by it` : ''}. Devices already enrolled stay.`,
+                confirmLabel: 'Delete',
+                run: () => deleteEnrollSecret(s.secret),
+                done: 'Enroll secret deleted.',
+              }),
+          },
         ]}
       />
     </NewItemPage>

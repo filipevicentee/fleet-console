@@ -35,6 +35,7 @@ export type Notification = {
   type: NotificationType
   host_id: number
   host_name: string
+  host_platform?: string
   host_exists: boolean // false once the device was deleted from Fleet
   policy_id?: number
   policy_name?: string

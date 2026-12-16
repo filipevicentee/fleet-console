@@ -1,6 +1,7 @@
 import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
-import { notConnected } from '../placeholder'
+import { patchConfig } from '../../api/actions'
+import { configPatch } from './configValues'
 
 const on = (v: FormValues) => !!v['smtp_settings.enable_smtp']
 const withLogin = (v: FormValues) => on(v) && v['smtp_settings.authentication_type'] === 'authtype_username_password'
@@ -17,7 +18,7 @@ const fields: FieldDef[] = [
     options: [{ value: 'authtype_username_password', label: 'Username and password' }, { value: 'authtype_none', label: 'None' }],
   },
   { name: 'smtp_settings.user_name', label: 'SMTP username', input: 'text', required: true, showIf: withLogin },
-  { name: 'smtp_settings.password', label: 'SMTP password', input: 'password', required: true, showIf: withLogin },
+  { name: 'smtp_settings.password', label: 'SMTP password', input: 'password', placeholder: 'Leave empty to keep the current one', showIf: withLogin },
   {
     name: 'smtp_settings.authentication_method', label: 'Auth method', input: 'select', showIf: withLogin,
     options: [{ value: 'authmethod_plain', label: 'Plain' }, { value: 'authmethod_cram_md5', label: 'Cram MD5' }, { value: 'authmethod_login', label: 'Login' }],
@@ -30,7 +31,7 @@ const defaults: FormValues = {
   'smtp_settings.authentication_method': 'authmethod_plain',
 }
 
-// TODO: PATCH /api/latest/fleet/config with smtp_settings. Fleet sends a test email on save.
+// Fleet sends a test email when SMTP is on, and refuses the save if it cannot be sent.
 export default function SmtpSettings() {
-  return <ConfigForm fields={fields} initial={defaults} onSave={notConnected} saveLabel="Save and send a test email" />
+  return <ConfigForm fields={fields} initial={defaults} onSave={(v) => patchConfig(configPatch(v))} saveLabel="Save and send a test email" />
 }

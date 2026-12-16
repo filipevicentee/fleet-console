@@ -14,7 +14,8 @@ import Card from '../../components/Card'
 import DataList, { type ColumnDef } from '../../components/DataList'
 import { formatBytes, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { PAGE_SIZES } from '../../utils/pagination'
-import { todo } from '../placeholder'
+import { refetchHosts } from '../../api/actions'
+import { runAction } from '../../utils/feedback'
 import { resultOf, runStartedBy } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
@@ -200,6 +201,8 @@ export default function DevicePage() {
   const groupId = assignments.data?.host_groups[String(id)] ?? null
   const groupName = groupId ? groups.data?.find((g) => g.id === groupId)?.name : null
   const marker = markerOf(lock.data?.latest, erase.data?.latest)
+  const l = lock.data?.latest
+  const lockLive = !!l && ['pending', 'locked', 'unclear'].includes(l.status) && !l.unlocked_at
   const open = (kind: DialogKind) => () => setDialog(kind)
   const actions: MenuItem[] = [
     { label: 'Change group', icon: Network, onSelect: open('group') },
@@ -221,6 +224,9 @@ export default function DevicePage() {
   ]
   const status = STATUS[device.status] ?? STATUS.offline
   const dialogDevice = {
+    id,
+    // Lock and erase are confirmed with the name the server holds for the device.
+    confirm_name: lock.data?.name || erase.data?.name || device.display_name,
     display_name: device.display_name,
     original_name: device.computer_name || device.hostname,
     serial: device.hardware_serial,
@@ -244,8 +250,8 @@ export default function DevicePage() {
             )}
             <Badge color={status.color}>{status.label}</Badge>
             {marker &&
-              (marker.withdrawable && editable ? (
-                <button type="button" title="Click to withdraw" onClick={open('withdraw')} className="cursor-pointer">
+              (marker.action && isAdmin(me) ? (
+                <button type="button" title={marker.action === 'dismiss_erase' ? 'Click to dismiss' : 'Click to withdraw'} onClick={open(marker.action)} className="cursor-pointer">
                   <Badge color={marker.color}>{marker.label}</Badge>
                 </button>
               ) : (
@@ -261,7 +267,7 @@ export default function DevicePage() {
             <Button variant="outlined" size="sm" icon={<Pencil />} onClick={() => navigate({ to: '/devices/$id/edit', params: { id: idParam } })}>
               Edit
             </Button>
-            <Button variant="outlined" size="sm" icon={<RefreshCw />} onClick={todo}>
+            <Button variant="outlined" size="sm" icon={<RefreshCw />} onClick={() => runAction(() => refetchHosts([id]), 'Refetch asked for: the details update when the device next reports.')}>
               Refetch
             </Button>
             <ActionMenu items={actions} label="Actions" className="flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-sm text-white transition hover:bg-accent-hover">
@@ -281,12 +287,19 @@ export default function DevicePage() {
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
           <UsedBy hostId={id} editable={editable} onEdit={open('used_by')} />
-          {windows && <RecoveryKeyCard hostId={id} canReveal={editable} onReplace={open('replace_key')} />}
+          {windows && <RecoveryKeyCard hostId={id} canReveal={editable} onReplace={open('replace_key')} locked={lockLive} />}
         </div>
       </div>
 
-      {/* TODO: the dialogs' buttons are connected in the next round (they change the device). */}
-      {dialog && <DeviceDialog key={dialog} kind={dialog} device={dialogDevice} onClose={() => setDialog(null)} onDone={() => setDialog(null)} />}
+      {dialog && (
+        <DeviceDialog
+          key={dialog}
+          kind={dialog}
+          device={dialogDevice}
+          onClose={() => setDialog(null)}
+          onDone={(kind) => (kind === 'delete' ? navigate({ to: '/devices' }) : setDialog(null))}
+        />
+      )}
     </div>
   )
 }

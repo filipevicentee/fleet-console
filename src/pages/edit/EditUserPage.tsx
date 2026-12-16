@@ -4,12 +4,11 @@ import { useUser } from '../../api/fleet'
 import { DetailState } from '../../components/Detail'
 import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
-import { notConnected } from '../placeholder'
+import { deleteUsers, saveUser } from '../../api/actions'
 import { userEditFields } from '../settings/userFields'
 
 const route = getRouteApi('/settings/users/$id/edit')
 
-// TODO: PATCH /users/{id} {name, email, sso_enabled, global_role}; delete: DELETE /users/{id}.
 export default function EditUserPage() {
   const { id } = route.useParams()
   const { data: me } = useMe()
@@ -27,9 +26,10 @@ export default function EditUserPage() {
           authentication: u.sso_enabled ? 'sso' : 'password',
           global_role: u.global_role === 'admin' || u.global_role === 'maintainer' ? u.global_role : 'observer',
         }}
-        onSave={notConnected}
+        onSave={(v) => saveUser(u.id, v as Parameters<typeof saveUser>[1], u.email)}
         // Fleet does not let you delete yourself.
-        onDelete={me?.id === u.id ? undefined : notConnected}
+        onDelete={me?.id === u.id ? undefined : () => deleteUsers([u.id])}
+        fallbackURL="/settings/users"
         deleteMessage={`Delete ${u.name}? They can no longer sign in, and their API tokens stop working.`}
       />
     </NewItemPage>

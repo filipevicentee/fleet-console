@@ -6,7 +6,8 @@ import Badge from '../components/Badge'
 import { Button } from '../components/Button'
 import { DetailHeader, DetailState, Facts, type Fact } from '../components/Detail'
 import { formatBytes, formatDateTime } from '../utils/format'
-import { todo } from './placeholder'
+import { deleteApps, removeAppFile } from '../api/actions'
+import { confirmAction } from '../utils/feedback'
 
 const route = getRouteApi('/app-catalog/$id/')
 
@@ -53,7 +54,6 @@ export default function AppPage() {
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      {/* TODO: the buttons are connected in the next round. */}
       <DetailHeader
         crumb={crumb}
         title={app.name}
@@ -63,7 +63,41 @@ export default function AppPage() {
             <>
               <Button size="sm" variant="outlined" icon={<Pencil />} onClick={edit}>Edit</Button>
               <Button size="sm" variant="outlined" icon={<FileUp />} onClick={edit}>{app.has_file ? 'Replace file' : 'Add file'}</Button>
-              <Button size="sm" variant="red-outlined" icon={<Trash2 />} onClick={todo}>Remove</Button>
+              {app.has_file && app.url && (
+                <Button
+                  size="sm"
+                  variant="outlined"
+                  onClick={() =>
+                  confirmAction({
+                    title: 'Remove the fallback file?',
+                    description: 'Devices then install only from the download link. If the link fails, the install fails.',
+                    confirmLabel: 'Remove file',
+                    run: async () => {
+                      await removeAppFile(app.id)
+                    },
+                    done: 'File removed.',
+                  })
+                }
+                >
+                  Remove file
+                </Button>
+              )}
+              <Button size="sm" variant="red-outlined" icon={<Trash2 />}
+                onClick={() =>
+                  confirmAction({
+                    title: `Remove "${app.name}"?`,
+                    description: 'Installs still waiting are called off. Nothing is uninstalled from devices.',
+                    confirmLabel: 'Remove',
+                    run: async () => {
+                      await deleteApps([app.id])
+                      navigate({ to: '/app-catalog' })
+                    },
+                    done: 'App removed.',
+                  })
+                }
+              >
+                Remove
+              </Button>
             </>
           )
         }

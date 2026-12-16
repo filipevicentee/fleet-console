@@ -1,5 +1,6 @@
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import AppShell from './AppShell'
+import { FeedbackHost } from './FeedbackHost'
 
 // The sign-in page stands alone; every other page sits in the app's shell.
 export default function Root() {
@@ -8,6 +9,7 @@ export default function Root() {
   return (
     <AppShell>
       <Outlet />
+      <FeedbackHost />
     </AppShell>
   )
 }

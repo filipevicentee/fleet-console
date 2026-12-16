@@ -5,9 +5,20 @@ import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
 import { useScripts } from '../api/fleet'
 import { clientList } from '../utils/clientList'
-import { todo } from './placeholder'
+import { deleteScripts, downloadScript } from '../api/actions'
+import { confirmAction, runAction } from '../utils/feedback'
 
 const route = getRouteApi('/scripts/')
+
+function askDelete(rows: Script[]) {
+  confirmAction({
+    title: rows.length === 1 ? `Delete "${rows[0].name}"?` : `Delete ${rows.length} scripts?`,
+    description: 'Runs already waiting on devices are called off. Past results stay on the devices\' pages.',
+    confirmLabel: 'Delete',
+    run: () => deleteScripts(rows.map((s) => s.id)),
+    done: rows.length === 1 ? 'Script deleted.' : 'Scripts deleted.',
+  })
+}
 
 export type Script = {
   id: number
@@ -51,10 +62,10 @@ export default function ScriptsPage() {
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/scripts/$id', params: { id: String(r.id) } }) },
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/scripts/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Download', icon: Download, onSelect: todo },
-        { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
+        { label: 'Download', icon: Download, onSelect: () => runAction(() => downloadScript(r.id, r.name)) },
+        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) },
       ]}
-      bulkActions={() => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: todo }]}
+      bulkActions={(sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }]}
     />
   )
 }

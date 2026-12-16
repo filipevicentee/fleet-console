@@ -1,18 +1,18 @@
 import GenericFormPage from '../components/GenericFormPage'
 import NewItemPage from '../components/NewItemPage'
-import { FormError, type FormValues } from '../utils/fields'
+import type { FormValues } from '../utils/fields'
+import { createScript } from '../api/actions'
 import { checkScriptName, scriptFields } from './scriptFields'
 
-// TODO: POST /api/latest/fleet/scripts (multipart: the text as a file named `name`).
-async function createScript(values: FormValues) {
+async function save(values: FormValues) {
   checkScriptName(values)
-  throw new FormError('Saving is not connected to Fleet yet.')
+  await createScript(values.name.trim(), values.script)
 }
 
 export default function NewScriptPage() {
   return (
     <NewItemPage parent={{ label: 'Scripts', to: '/scripts' }} title="New script">
-      <GenericFormPage fields={scriptFields} onSave={createScript} fallbackURL="/scripts" />
+      <GenericFormPage fields={scriptFields} onSave={save} fallbackURL="/scripts" />
     </NewItemPage>
   )
 }

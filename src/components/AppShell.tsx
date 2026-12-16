@@ -9,7 +9,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   return (
-    <div className="relative isolate flex h-svh flex-col bg-linear-to-b from-gradient to-bg text-text-1">
+    <div className="relative isolate flex h-svh flex-col bg-linear-to-b from-gradient to-bg to-25% text-text-1">
       <TopBar
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
