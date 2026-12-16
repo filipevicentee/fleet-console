@@ -5,7 +5,7 @@ import { formatRelative } from '../utils/format'
 import Card from '../components/Card'
 import OnlineChart from './home/OnlineChart'
 import { platformLabel, useNotifications, usePolicies, usedBy } from '../api/fleet'
-import { sentence, TYPE_LABELS, type Notification } from './alerts/notificationTypes'
+import { sentence, severityOf, TYPE_LABELS, type Notification } from './alerts/notificationTypes'
 import { useBanners, useNotSeen, useStats } from './home/homeData'
 import { todo } from './placeholder'
 
@@ -56,14 +56,16 @@ function NeedsAttention() {
       <ul className="-mx-2 flex flex-col">
         {items.map((a) => (
           <li key={a.id} className={row}>
-            <TriangleAlert className="size-4 shrink-0 text-accent" strokeWidth={1.5} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm text-text-1">
-                {TYPE_LABELS[a.type] ?? a.type} <span className="text-text-3">· {a.host_name}</span>
+            <Link to="/alerts/$id" params={{ id: String(a.id) }} search={{ type: a.type }} className="flex min-w-0 flex-1 items-center gap-3">
+              <TriangleAlert className={`size-4 shrink-0 ${severityOf(a.type) === 'critical' ? 'text-destructive' : 'text-accent'}`} strokeWidth={1.5} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm text-text-1">
+                  {TYPE_LABELS[a.type] ?? a.type} <span className="text-text-3">· {a.host_name}</span>
+                </div>
+                <div className="truncate text-xs text-text-3">{a.detail || sentence(a)}</div>
               </div>
-              <div className="truncate text-xs text-text-3">{a.detail || sentence(a)}</div>
-            </div>
-            <span className="shrink-0 text-xs text-text-3">{formatRelative(a.created_at)}</span>
+              <span className="shrink-0 text-xs text-text-3">{formatRelative(a.created_at)}</span>
+            </Link>
             <Button variant="outlined" size="sm" icon={<Check />} onClick={todo}>
               Done
             </Button>
@@ -84,7 +86,9 @@ function AppRequests() {
         {requests.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-border p-3">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="truncate text-sm text-text-1">{r.subject || '(no name)'}</span>
+              <Link to="/alerts/$id" params={{ id: String(r.id) }} search={{ type: 'app_requested' }} className="truncate text-sm text-text-1 underline-offset-2 hover:underline">
+                {r.subject || '(no name)'}
+              </Link>
               <span className="shrink-0 text-xs text-text-3">{formatRelative(r.created_at)}</span>
             </div>
             <div className="truncate text-xs text-text-3">

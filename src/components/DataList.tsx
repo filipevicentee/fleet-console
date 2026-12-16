@@ -165,7 +165,8 @@ export default function DataList<T extends Row>({
                     style={{ gridTemplateColumns: template }}
                   >
                     {selectable && (
-                      <div role="cell" className="flex items-center justify-center py-3">
+                      // Ticking a row or opening its menu must not also open the row.
+                      <div role="cell" className="flex items-center justify-center py-3" onClick={(e) => e.stopPropagation()}>
                         <Checkbox label="Select row" checked={isPicked} onChange={(on) => toggle(id, on)} />
                       </div>
                     )}
@@ -175,7 +176,7 @@ export default function DataList<T extends Row>({
                       </div>
                     ))}
                     {hasMenuCol && (
-                      <div role="cell" className="flex items-center justify-center">
+                      <div role="cell" className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                         {rowActions && (
                           <ActionMenu label="Row actions" items={rowActions(row)} className={menuButton}>
                             <Ellipsis className="size-4" />

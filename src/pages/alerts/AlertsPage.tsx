@@ -1,86 +1,58 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { Check, Download } from 'lucide-react'
-import { Button } from '../../components/Button'
+import { Check, Download, ExternalLink } from 'lucide-react'
+import { canEdit, useMe } from '../../api/auth'
+import { useAutomation, useNotifications, useScriptRuns, type ScriptRun } from '../../api/fleet'
+import Badge from '../../components/Badge'
 import type { ColumnDef } from '../../components/DataList'
 import Dropdown from '../../components/Dropdown'
 import ListPage from '../../components/ListPage'
 import SegmentedControl from '../../components/SegmentedControl'
 import Toggle from '../../components/Toggle'
-import { formatDateTime, formatRelative } from '../../utils/format'
+import { formatDateTime } from '../../utils/format'
 import type { ListSearch } from '../../utils/listSearch'
 import { PAGE_SIZES } from '../../utils/pagination'
 import { todo } from '../placeholder'
-import { sentence, SHOW_OPTIONS, TYPE_LABELS, type Notification, type NotificationType, type Show } from './notificationTypes'
-import { useAutomation, useNotifications, useScriptRuns, type ScriptRun } from '../../api/fleet'
+import { forkRunResult, matchesResult, RESULT_FILTERS, runStartedBy, STARTED_BY_FILTERS } from '../scriptRuns'
 import type { AlertsSearch } from './alertsSearch'
+import {
+  sentence, severityOf, SEVERITY_BADGE, SHOW_OPTIONS, statusText, TYPE_LABELS, typesFor, type Notification, type NotificationType, type Show,
+} from './notificationTypes'
 
-const route = getRouteApi('/alerts')
-
-const TYPE_OPTIONS = [
-  { value: '', label: 'All types' },
-  ...(Object.keys(TYPE_LABELS) as NotificationType[]).map((value) => ({ value, label: TYPE_LABELS[value] })),
-]
+const route = getRouteApi('/alerts/')
 
 const when = <T extends { created_at?: string; queued_at?: string }>(key: 'created_at' | 'queued_at'): ColumnDef<T> => ({
-  key, label: 'When', width: '160px', format: 'relative',
+  key, label: 'When', width: '130px', format: 'relative',
 })
 
+// One line per entry, as in the other lists; everything else is on the entry's own page.
 const notificationColumns: ColumnDef<Notification>[] = [
-  when('created_at'),
-  { key: 'type', label: 'Type', width: 'minmax(150px, 1fr)', render: (n) => TYPE_LABELS[n.type] ?? n.type, exportValue: (n) => TYPE_LABELS[n.type] ?? n.type },
   {
-    key: 'what', label: 'What happened', width: 'minmax(320px, 3fr)',
-    render: (n) => (
-      <div className="flex min-w-0 flex-col py-1">
-        <span className="truncate text-text-1">{sentence(n)}</span>
-        {n.detail && <span className="truncate text-xs text-text-3" title={n.detail}>{n.detail}</span>}
-        {/* What a person typed at a device: text to read and copy, never a link to click. */}
-        {n.link && <span className="truncate text-xs text-text-3" title={n.link}>{n.link}</span>}
-      </div>
-    ),
+    key: 'severity', label: 'Severity', width: '110px',
+    render: (n) => {
+      const sev = SEVERITY_BADGE[severityOf(n.type)]
+      // A closed entry keeps its level, greyed, so the open ones stand out.
+      return <Badge color={n.needs_attention && !n.open ? 'gray' : sev.color}>{sev.label}</Badge>
+    },
+    exportValue: (n) => SEVERITY_BADGE[severityOf(n.type)].label,
+  },
+  { key: 'type', label: 'Type', width: 'minmax(150px, 1fr)', render: (n) => TYPE_LABELS[n.type] ?? n.type, exportValue: (n) => TYPE_LABELS[n.type] ?? n.type },
+  { key: 'host_name', label: 'Device', width: 'minmax(130px, 1fr)' },
+  {
+    key: 'what', label: 'What happened', width: 'minmax(260px, 3fr)',
+    render: (n) => <span className="block truncate" title={sentence(n)}>{sentence(n)}</span>,
     exportValue: (n) => [sentence(n), n.detail, n.link].filter(Boolean).join(' | '),
   },
+  when('created_at'),
   {
-    key: 'status', label: 'Status', width: 'minmax(230px, 1.5fr)',
-    render: (n) => {
-      if (!n.needs_attention) return <span className="text-text-3">For information</span>
-      if (n.open) {
-        return (
-          <div className="relative z-10 flex gap-2">
-            {n.type === 'app_requested' && (
-              <Button size="sm" icon={<Download />} onClick={todo}>
-                Install
-              </Button>
-            )}
-            <Button variant="outlined" size="sm" icon={<Check />} onClick={todo}>
-              Done
-            </Button>
-          </div>
-        )
-      }
-      return (
-        <span className="truncate text-text-3" title={n.closed_at && formatDateTime(n.closed_at)}>
-          {n.closed_by === 'resolved' ? 'Resolved' : `Done by ${n.closed_by ?? 'someone'}`}
-          {n.closed_at && ` · ${formatRelative(n.closed_at)}`}
-        </span>
-      )
-    },
-    exportValue: (n) => (!n.needs_attention ? 'For information' : n.open ? 'Open' : n.closed_by === 'resolved' ? 'Resolved' : `Done by ${n.closed_by ?? 'someone'}`),
+    key: 'status', label: 'Status', width: 'minmax(130px, 1fr)',
+    render: (n) => (
+      <span className={`block truncate ${n.open ? 'text-text-1' : 'text-text-3'}`} title={n.closed_at && formatDateTime(n.closed_at)}>
+        {n.needs_attention ? statusText(n) : '-'}
+      </span>
+    ),
+    exportValue: statusText,
   },
 ]
-
-function runResult(r: ScriptRun) {
-  if (!r.finished_at) return { label: 'Waiting for the device', color: 'text-text-3' }
-  if (r.exit_code === null) return { label: 'Canceled', color: 'text-text-3' }
-  return r.exit_code === 0 ? { label: 'Ran', color: 'text-text-1' } : { label: `Failed (exit code ${r.exit_code})`, color: 'text-destructive' }
-}
-
-function runStartedBy(r: ScriptRun) {
-  if (r.source === 'policy') return `Policy: ${r.policy_name ?? 'deleted policy'}`
-  if (r.source === 'user') return r.user_email ?? 'A user'
-  if (r.source === 'device') return r.user_email ? `${r.user_email}, at the device` : "The device's user"
-  return 'Fleet, as a follow-up'
-}
 
 const runColumns: ColumnDef<ScriptRun>[] = [
   when('queued_at'),
@@ -90,10 +62,10 @@ const runColumns: ColumnDef<ScriptRun>[] = [
   {
     key: 'result', label: 'Result', width: 'minmax(170px, 1fr)',
     render: (r) => {
-      const res = runResult(r)
-      return <span className={res.color}>{res.label}</span>
+      const res = forkRunResult(r)
+      return <Badge color={res.color}>{res.label}</Badge>
     },
-    exportValue: (r) => runResult(r).label,
+    exportValue: (r) => forkRunResult(r).label,
   },
 ]
 
@@ -110,6 +82,8 @@ export default function AlertsPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const setSearch = (patch: Partial<AlertsSearch>) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const { data: me } = useMe()
+  const editable = canEdit(me)
   const tab = search.tab ?? 'notifications'
   const show = search.show ?? 'attention'
   const automation = useAutomation()
@@ -121,19 +95,37 @@ export default function AlertsPage() {
     <SegmentedControl
       label="Show"
       value={tab}
-      onChange={(t) => setSearch({ tab: t === 'notifications' ? undefined : t, page: undefined, q: undefined })}
+      onChange={(t) => setSearch({ tab: t === 'notifications' ? undefined : t, page: undefined, q: undefined, show: undefined, type: undefined, by: undefined, result: undefined })}
       options={[{ value: 'notifications', label: 'Notifications' }, { value: 'runs', label: 'Automatic runs' }]}
     />
   )
 
   if (tab === 'runs') {
-    const rows = (runs.data ?? []).filter((r) => matchesQ(search.q, r.host_name, r.script_name, runStartedBy(r)))
+    const rows = (runs.data ?? []).filter(
+      (r) => (!search.by || r.source === search.by) && (!search.result || matchesResult(r, search.result)) && matchesQ(search.q, r.host_name, r.script_name, runStartedBy(r)),
+    )
     return (
       <ListPage
         title="Alerts"
         toolbar={
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="w-72">{tabs}</div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-72">{tabs}</div>
+              <div className="w-52">
+                <Dropdown
+                  options={[{ value: '', label: 'Started by anyone' }, ...STARTED_BY_FILTERS]}
+                  value={search.by ?? ''}
+                  onChange={(v) => setSearch({ by: (v || undefined) as AlertsSearch['by'], page: undefined })}
+                />
+              </div>
+              <div className="w-44">
+                <Dropdown
+                  options={[{ value: '', label: 'Any result' }, ...RESULT_FILTERS]}
+                  value={search.result ?? ''}
+                  onChange={(v) => setSearch({ result: (v || undefined) as AlertsSearch['result'], page: undefined })}
+                />
+              </div>
+            </div>
             {/* TODO: PUT /custom/automation (next round, with the other saves) */}
             <Toggle checked={automatic} onChange={todo} label={automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'} />
           </div>
@@ -149,12 +141,15 @@ export default function AlertsPage() {
         error={runs.error}
         noun="runs"
         emptyHint="Scripts that run because a device failed a policy, and the built-in scripts, are listed here."
+        onRowClick={(r) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })}
       />
     )
   }
 
   // The server filters by status and type; the search box filters what came back.
   const rows = ((notifications.data?.notifications ?? []) as Notification[]).filter((n) => matchesQ(search.q, sentence(n), n.detail, TYPE_LABELS[n.type]))
+  const typeOptions = [{ value: '', label: 'All types' }, ...typesFor(show).map((value) => ({ value, label: TYPE_LABELS[value] }))]
+  const open = (n: Notification) => navigate({ to: '/alerts/$id', params: { id: String(n.id) }, search: { type: n.type } })
 
   return (
     <ListPage
@@ -163,11 +158,19 @@ export default function AlertsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-72">{tabs}</div>
           <div className="w-[32rem]">
-            <SegmentedControl<Show> label="Status" value={show} onChange={(v) => setSearch({ show: v === 'attention' ? undefined : v, page: undefined })} options={SHOW_OPTIONS} />
+            <SegmentedControl<Show>
+              label="Status"
+              value={show}
+              onChange={(v) =>
+                // A kind that cannot have this status would only empty the list.
+                setSearch({ show: v === 'attention' ? undefined : v, page: undefined, type: search.type && typesFor(v).includes(search.type) ? search.type : undefined })
+              }
+              options={SHOW_OPTIONS}
+            />
           </div>
           <div className="w-56">
             <Dropdown
-              options={TYPE_OPTIONS}
+              options={typeOptions}
               value={search.type ?? ''}
               searchable
               placeholder="All types"
@@ -186,7 +189,13 @@ export default function AlertsPage() {
       error={notifications.error}
       noun={search.type ? `"${TYPE_LABELS[search.type]}" entries` : 'notifications'}
       emptyHint={show === 'attention' ? 'Nothing needs attention.' : 'Nothing here yet.'}
-      bulkActions={() => [{ label: 'Mark as done', icon: Check, onSelect: todo }]}
+      onRowClick={open}
+      rowActions={(n) => [
+        { label: 'Open', icon: ExternalLink, onSelect: () => open(n) },
+        ...(editable && n.open && n.type === 'app_requested' ? [{ label: 'Install', icon: Download, onSelect: todo }] : []),
+        ...(editable && n.open ? [{ label: 'Mark as done', icon: Check, onSelect: todo }] : []),
+      ]}
+      bulkActions={editable ? () => [{ label: 'Mark as done', icon: Check, onSelect: todo }] : undefined}
     />
   )
 }

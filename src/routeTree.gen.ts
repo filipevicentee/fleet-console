@@ -10,39 +10,58 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AlertsIndexRouteImport } from './routes/alerts.index'
+import { Route as AlertsIdRouteImport } from './routes/alerts.$id'
 import { Route as AppCatalogIndexRouteImport } from './routes/app-catalog.index'
 import { Route as AppCatalogNewRouteImport } from './routes/app-catalog.new'
 import { Route as DevicesIndexRouteImport } from './routes/devices.index'
-import { Route as DevicesIdRouteImport } from './routes/devices.$id'
 import { Route as GroupsIndexRouteImport } from './routes/groups.index'
 import { Route as GroupsNewRouteImport } from './routes/groups.new'
 import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
 import { Route as PoliciesNewRouteImport } from './routes/policies.new'
+import { Route as ScriptRunsExecutionIdRouteImport } from './routes/script-runs.$executionId'
 import { Route as ScriptsIndexRouteImport } from './routes/scripts.index'
 import { Route as ScriptsNewRouteImport } from './routes/scripts.new'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsSectionRouteImport } from './routes/settings.$section'
 import { Route as SettingsRecoveryKeysRouteImport } from './routes/settings.recovery-keys'
+import { Route as AppCatalogIdIndexRouteImport } from './routes/app-catalog.$id.index'
+import { Route as AppCatalogIdEditRouteImport } from './routes/app-catalog.$id.edit'
+import { Route as DevicesIdIndexRouteImport } from './routes/devices.$id.index'
+import { Route as DevicesIdEditRouteImport } from './routes/devices.$id.edit'
+import { Route as GroupsIdIndexRouteImport } from './routes/groups.$id.index'
+import { Route as GroupsIdEditRouteImport } from './routes/groups.$id.edit'
+import { Route as PoliciesIdIndexRouteImport } from './routes/policies.$id.index'
+import { Route as PoliciesIdEditRouteImport } from './routes/policies.$id.edit'
+import { Route as ScriptsIdIndexRouteImport } from './routes/scripts.$id.index'
+import { Route as ScriptsIdEditRouteImport } from './routes/scripts.$id.edit'
 import { Route as SettingsEnrollSecretsIndexRouteImport } from './routes/settings.enroll-secrets.index'
 import { Route as SettingsEnrollSecretsNewRouteImport } from './routes/settings.enroll-secrets.new'
 import { Route as SettingsUsersIndexRouteImport } from './routes/settings.users.index'
 import { Route as SettingsUsersNewRouteImport } from './routes/settings.users.new'
+import { Route as SettingsEnrollSecretsIdEditRouteImport } from './routes/settings.enroll-secrets.$id.edit'
+import { Route as SettingsUsersIdIndexRouteImport } from './routes/settings.users.$id.index'
+import { Route as SettingsUsersIdEditRouteImport } from './routes/settings.users.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AlertsRoute = AlertsRouteImport.update({
-  id: '/alerts',
-  path: '/alerts',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AlertsIndexRoute = AlertsIndexRouteImport.update({
+  id: '/alerts/',
+  path: '/alerts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AlertsIdRoute = AlertsIdRouteImport.update({
+  id: '/alerts/$id',
+  path: '/alerts/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCatalogIndexRoute = AppCatalogIndexRouteImport.update({
@@ -58,11 +77,6 @@ const AppCatalogNewRoute = AppCatalogNewRouteImport.update({
 const DevicesIndexRoute = DevicesIndexRouteImport.update({
   id: '/devices/',
   path: '/devices/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DevicesIdRoute = DevicesIdRouteImport.update({
-  id: '/devices/$id',
-  path: '/devices/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GroupsIndexRoute = GroupsIndexRouteImport.update({
@@ -83,6 +97,11 @@ const PoliciesIndexRoute = PoliciesIndexRouteImport.update({
 const PoliciesNewRoute = PoliciesNewRouteImport.update({
   id: '/policies/new',
   path: '/policies/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScriptRunsExecutionIdRoute = ScriptRunsExecutionIdRouteImport.update({
+  id: '/script-runs/$executionId',
+  path: '/script-runs/$executionId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScriptsIndexRoute = ScriptsIndexRouteImport.update({
@@ -110,6 +129,56 @@ const SettingsRecoveryKeysRoute = SettingsRecoveryKeysRouteImport.update({
   path: '/settings/recovery-keys',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppCatalogIdIndexRoute = AppCatalogIdIndexRouteImport.update({
+  id: '/app-catalog/$id/',
+  path: '/app-catalog/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppCatalogIdEditRoute = AppCatalogIdEditRouteImport.update({
+  id: '/app-catalog/$id/edit',
+  path: '/app-catalog/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevicesIdIndexRoute = DevicesIdIndexRouteImport.update({
+  id: '/devices/$id/',
+  path: '/devices/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevicesIdEditRoute = DevicesIdEditRouteImport.update({
+  id: '/devices/$id/edit',
+  path: '/devices/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroupsIdIndexRoute = GroupsIdIndexRouteImport.update({
+  id: '/groups/$id/',
+  path: '/groups/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroupsIdEditRoute = GroupsIdEditRouteImport.update({
+  id: '/groups/$id/edit',
+  path: '/groups/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesIdIndexRoute = PoliciesIdIndexRouteImport.update({
+  id: '/policies/$id/',
+  path: '/policies/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesIdEditRoute = PoliciesIdEditRouteImport.update({
+  id: '/policies/$id/edit',
+  path: '/policies/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScriptsIdIndexRoute = ScriptsIdIndexRouteImport.update({
+  id: '/scripts/$id/',
+  path: '/scripts/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScriptsIdEditRoute = ScriptsIdEditRouteImport.update({
+  id: '/scripts/$id/edit',
+  path: '/scripts/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsEnrollSecretsIndexRoute =
   SettingsEnrollSecretsIndexRouteImport.update({
     id: '/settings/enroll-secrets/',
@@ -132,164 +201,278 @@ const SettingsUsersNewRoute = SettingsUsersNewRouteImport.update({
   path: '/settings/users/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsEnrollSecretsIdEditRoute =
+  SettingsEnrollSecretsIdEditRouteImport.update({
+    id: '/settings/enroll-secrets/$id/edit',
+    path: '/settings/enroll-secrets/$id/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsUsersIdIndexRoute = SettingsUsersIdIndexRouteImport.update({
+  id: '/settings/users/$id/',
+  path: '/settings/users/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsUsersIdEditRoute = SettingsUsersIdEditRouteImport.update({
+  id: '/settings/users/$id/edit',
+  path: '/settings/users/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/alerts': typeof AlertsRoute
   '/login': typeof LoginRoute
+  '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
-  '/devices/$id': typeof DevicesIdRoute
   '/groups/new': typeof GroupsNewRoute
   '/policies/new': typeof PoliciesNewRoute
+  '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/recovery-keys': typeof SettingsRecoveryKeysRoute
+  '/alerts/': typeof AlertsIndexRoute
   '/app-catalog/': typeof AppCatalogIndexRoute
   '/devices/': typeof DevicesIndexRoute
   '/groups/': typeof GroupsIndexRoute
   '/policies/': typeof PoliciesIndexRoute
   '/scripts/': typeof ScriptsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
+  '/devices/$id/edit': typeof DevicesIdEditRoute
+  '/groups/$id/edit': typeof GroupsIdEditRoute
+  '/policies/$id/edit': typeof PoliciesIdEditRoute
+  '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
+  '/app-catalog/$id/': typeof AppCatalogIdIndexRoute
+  '/devices/$id/': typeof DevicesIdIndexRoute
+  '/groups/$id/': typeof GroupsIdIndexRoute
+  '/policies/$id/': typeof PoliciesIdIndexRoute
+  '/scripts/$id/': typeof ScriptsIdIndexRoute
   '/settings/enroll-secrets/': typeof SettingsEnrollSecretsIndexRoute
   '/settings/users/': typeof SettingsUsersIndexRoute
+  '/settings/enroll-secrets/$id/edit': typeof SettingsEnrollSecretsIdEditRoute
+  '/settings/users/$id/edit': typeof SettingsUsersIdEditRoute
+  '/settings/users/$id/': typeof SettingsUsersIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/alerts': typeof AlertsRoute
   '/login': typeof LoginRoute
+  '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
-  '/devices/$id': typeof DevicesIdRoute
   '/groups/new': typeof GroupsNewRoute
   '/policies/new': typeof PoliciesNewRoute
+  '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/recovery-keys': typeof SettingsRecoveryKeysRoute
+  '/alerts': typeof AlertsIndexRoute
   '/app-catalog': typeof AppCatalogIndexRoute
   '/devices': typeof DevicesIndexRoute
   '/groups': typeof GroupsIndexRoute
   '/policies': typeof PoliciesIndexRoute
   '/scripts': typeof ScriptsIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
+  '/devices/$id/edit': typeof DevicesIdEditRoute
+  '/groups/$id/edit': typeof GroupsIdEditRoute
+  '/policies/$id/edit': typeof PoliciesIdEditRoute
+  '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
+  '/app-catalog/$id': typeof AppCatalogIdIndexRoute
+  '/devices/$id': typeof DevicesIdIndexRoute
+  '/groups/$id': typeof GroupsIdIndexRoute
+  '/policies/$id': typeof PoliciesIdIndexRoute
+  '/scripts/$id': typeof ScriptsIdIndexRoute
   '/settings/enroll-secrets': typeof SettingsEnrollSecretsIndexRoute
   '/settings/users': typeof SettingsUsersIndexRoute
+  '/settings/enroll-secrets/$id/edit': typeof SettingsEnrollSecretsIdEditRoute
+  '/settings/users/$id/edit': typeof SettingsUsersIdEditRoute
+  '/settings/users/$id': typeof SettingsUsersIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/alerts': typeof AlertsRoute
   '/login': typeof LoginRoute
+  '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
-  '/devices/$id': typeof DevicesIdRoute
   '/groups/new': typeof GroupsNewRoute
   '/policies/new': typeof PoliciesNewRoute
+  '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/recovery-keys': typeof SettingsRecoveryKeysRoute
+  '/alerts/': typeof AlertsIndexRoute
   '/app-catalog/': typeof AppCatalogIndexRoute
   '/devices/': typeof DevicesIndexRoute
   '/groups/': typeof GroupsIndexRoute
   '/policies/': typeof PoliciesIndexRoute
   '/scripts/': typeof ScriptsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
+  '/devices/$id/edit': typeof DevicesIdEditRoute
+  '/groups/$id/edit': typeof GroupsIdEditRoute
+  '/policies/$id/edit': typeof PoliciesIdEditRoute
+  '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
+  '/app-catalog/$id/': typeof AppCatalogIdIndexRoute
+  '/devices/$id/': typeof DevicesIdIndexRoute
+  '/groups/$id/': typeof GroupsIdIndexRoute
+  '/policies/$id/': typeof PoliciesIdIndexRoute
+  '/scripts/$id/': typeof ScriptsIdIndexRoute
   '/settings/enroll-secrets/': typeof SettingsEnrollSecretsIndexRoute
   '/settings/users/': typeof SettingsUsersIndexRoute
+  '/settings/enroll-secrets/$id/edit': typeof SettingsEnrollSecretsIdEditRoute
+  '/settings/users/$id/edit': typeof SettingsUsersIdEditRoute
+  '/settings/users/$id/': typeof SettingsUsersIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/alerts'
     | '/login'
+    | '/alerts/$id'
     | '/app-catalog/new'
-    | '/devices/$id'
     | '/groups/new'
     | '/policies/new'
+    | '/script-runs/$executionId'
     | '/scripts/new'
     | '/settings/$section'
     | '/settings/recovery-keys'
+    | '/alerts/'
     | '/app-catalog/'
     | '/devices/'
     | '/groups/'
     | '/policies/'
     | '/scripts/'
     | '/settings/'
+    | '/app-catalog/$id/edit'
+    | '/devices/$id/edit'
+    | '/groups/$id/edit'
+    | '/policies/$id/edit'
+    | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
+    | '/app-catalog/$id/'
+    | '/devices/$id/'
+    | '/groups/$id/'
+    | '/policies/$id/'
+    | '/scripts/$id/'
     | '/settings/enroll-secrets/'
     | '/settings/users/'
+    | '/settings/enroll-secrets/$id/edit'
+    | '/settings/users/$id/edit'
+    | '/settings/users/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/alerts'
     | '/login'
+    | '/alerts/$id'
     | '/app-catalog/new'
-    | '/devices/$id'
     | '/groups/new'
     | '/policies/new'
+    | '/script-runs/$executionId'
     | '/scripts/new'
     | '/settings/$section'
     | '/settings/recovery-keys'
+    | '/alerts'
     | '/app-catalog'
     | '/devices'
     | '/groups'
     | '/policies'
     | '/scripts'
     | '/settings'
+    | '/app-catalog/$id/edit'
+    | '/devices/$id/edit'
+    | '/groups/$id/edit'
+    | '/policies/$id/edit'
+    | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
+    | '/app-catalog/$id'
+    | '/devices/$id'
+    | '/groups/$id'
+    | '/policies/$id'
+    | '/scripts/$id'
     | '/settings/enroll-secrets'
     | '/settings/users'
+    | '/settings/enroll-secrets/$id/edit'
+    | '/settings/users/$id/edit'
+    | '/settings/users/$id'
   id:
     | '__root__'
     | '/'
-    | '/alerts'
     | '/login'
+    | '/alerts/$id'
     | '/app-catalog/new'
-    | '/devices/$id'
     | '/groups/new'
     | '/policies/new'
+    | '/script-runs/$executionId'
     | '/scripts/new'
     | '/settings/$section'
     | '/settings/recovery-keys'
+    | '/alerts/'
     | '/app-catalog/'
     | '/devices/'
     | '/groups/'
     | '/policies/'
     | '/scripts/'
     | '/settings/'
+    | '/app-catalog/$id/edit'
+    | '/devices/$id/edit'
+    | '/groups/$id/edit'
+    | '/policies/$id/edit'
+    | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
+    | '/app-catalog/$id/'
+    | '/devices/$id/'
+    | '/groups/$id/'
+    | '/policies/$id/'
+    | '/scripts/$id/'
     | '/settings/enroll-secrets/'
     | '/settings/users/'
+    | '/settings/enroll-secrets/$id/edit'
+    | '/settings/users/$id/edit'
+    | '/settings/users/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AlertsRoute: typeof AlertsRoute
   LoginRoute: typeof LoginRoute
+  AlertsIdRoute: typeof AlertsIdRoute
   AppCatalogNewRoute: typeof AppCatalogNewRoute
-  DevicesIdRoute: typeof DevicesIdRoute
   GroupsNewRoute: typeof GroupsNewRoute
   PoliciesNewRoute: typeof PoliciesNewRoute
+  ScriptRunsExecutionIdRoute: typeof ScriptRunsExecutionIdRoute
   ScriptsNewRoute: typeof ScriptsNewRoute
   SettingsSectionRoute: typeof SettingsSectionRoute
   SettingsRecoveryKeysRoute: typeof SettingsRecoveryKeysRoute
+  AlertsIndexRoute: typeof AlertsIndexRoute
   AppCatalogIndexRoute: typeof AppCatalogIndexRoute
   DevicesIndexRoute: typeof DevicesIndexRoute
   GroupsIndexRoute: typeof GroupsIndexRoute
   PoliciesIndexRoute: typeof PoliciesIndexRoute
   ScriptsIndexRoute: typeof ScriptsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  AppCatalogIdEditRoute: typeof AppCatalogIdEditRoute
+  DevicesIdEditRoute: typeof DevicesIdEditRoute
+  GroupsIdEditRoute: typeof GroupsIdEditRoute
+  PoliciesIdEditRoute: typeof PoliciesIdEditRoute
+  ScriptsIdEditRoute: typeof ScriptsIdEditRoute
   SettingsEnrollSecretsNewRoute: typeof SettingsEnrollSecretsNewRoute
   SettingsUsersNewRoute: typeof SettingsUsersNewRoute
+  AppCatalogIdIndexRoute: typeof AppCatalogIdIndexRoute
+  DevicesIdIndexRoute: typeof DevicesIdIndexRoute
+  GroupsIdIndexRoute: typeof GroupsIdIndexRoute
+  PoliciesIdIndexRoute: typeof PoliciesIdIndexRoute
+  ScriptsIdIndexRoute: typeof ScriptsIdIndexRoute
   SettingsEnrollSecretsIndexRoute: typeof SettingsEnrollSecretsIndexRoute
   SettingsUsersIndexRoute: typeof SettingsUsersIndexRoute
+  SettingsEnrollSecretsIdEditRoute: typeof SettingsEnrollSecretsIdEditRoute
+  SettingsUsersIdEditRoute: typeof SettingsUsersIdEditRoute
+  SettingsUsersIdIndexRoute: typeof SettingsUsersIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -301,18 +484,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/alerts': {
-      id: '/alerts'
-      path: '/alerts'
-      fullPath: '/alerts'
-      preLoaderRoute: typeof AlertsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alerts/': {
+      id: '/alerts/'
+      path: '/alerts'
+      fullPath: '/alerts/'
+      preLoaderRoute: typeof AlertsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alerts/$id': {
+      id: '/alerts/$id'
+      path: '/alerts/$id'
+      fullPath: '/alerts/$id'
+      preLoaderRoute: typeof AlertsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app-catalog/': {
@@ -334,13 +524,6 @@ declare module '@tanstack/react-router' {
       path: '/devices'
       fullPath: '/devices/'
       preLoaderRoute: typeof DevicesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/devices/$id': {
-      id: '/devices/$id'
-      path: '/devices/$id'
-      fullPath: '/devices/$id'
-      preLoaderRoute: typeof DevicesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/groups/': {
@@ -369,6 +552,13 @@ declare module '@tanstack/react-router' {
       path: '/policies/new'
       fullPath: '/policies/new'
       preLoaderRoute: typeof PoliciesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/script-runs/$executionId': {
+      id: '/script-runs/$executionId'
+      path: '/script-runs/$executionId'
+      fullPath: '/script-runs/$executionId'
+      preLoaderRoute: typeof ScriptRunsExecutionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scripts/': {
@@ -406,6 +596,76 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRecoveryKeysRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app-catalog/$id/': {
+      id: '/app-catalog/$id/'
+      path: '/app-catalog/$id'
+      fullPath: '/app-catalog/$id/'
+      preLoaderRoute: typeof AppCatalogIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app-catalog/$id/edit': {
+      id: '/app-catalog/$id/edit'
+      path: '/app-catalog/$id/edit'
+      fullPath: '/app-catalog/$id/edit'
+      preLoaderRoute: typeof AppCatalogIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/devices/$id/': {
+      id: '/devices/$id/'
+      path: '/devices/$id'
+      fullPath: '/devices/$id/'
+      preLoaderRoute: typeof DevicesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/devices/$id/edit': {
+      id: '/devices/$id/edit'
+      path: '/devices/$id/edit'
+      fullPath: '/devices/$id/edit'
+      preLoaderRoute: typeof DevicesIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/groups/$id/': {
+      id: '/groups/$id/'
+      path: '/groups/$id'
+      fullPath: '/groups/$id/'
+      preLoaderRoute: typeof GroupsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/groups/$id/edit': {
+      id: '/groups/$id/edit'
+      path: '/groups/$id/edit'
+      fullPath: '/groups/$id/edit'
+      preLoaderRoute: typeof GroupsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies/$id/': {
+      id: '/policies/$id/'
+      path: '/policies/$id'
+      fullPath: '/policies/$id/'
+      preLoaderRoute: typeof PoliciesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies/$id/edit': {
+      id: '/policies/$id/edit'
+      path: '/policies/$id/edit'
+      fullPath: '/policies/$id/edit'
+      preLoaderRoute: typeof PoliciesIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scripts/$id/': {
+      id: '/scripts/$id/'
+      path: '/scripts/$id'
+      fullPath: '/scripts/$id/'
+      preLoaderRoute: typeof ScriptsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scripts/$id/edit': {
+      id: '/scripts/$id/edit'
+      path: '/scripts/$id/edit'
+      fullPath: '/scripts/$id/edit'
+      preLoaderRoute: typeof ScriptsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/enroll-secrets/': {
       id: '/settings/enroll-secrets/'
       path: '/settings/enroll-secrets'
@@ -434,30 +694,65 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsUsersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/enroll-secrets/$id/edit': {
+      id: '/settings/enroll-secrets/$id/edit'
+      path: '/settings/enroll-secrets/$id/edit'
+      fullPath: '/settings/enroll-secrets/$id/edit'
+      preLoaderRoute: typeof SettingsEnrollSecretsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/users/$id/': {
+      id: '/settings/users/$id/'
+      path: '/settings/users/$id'
+      fullPath: '/settings/users/$id/'
+      preLoaderRoute: typeof SettingsUsersIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/users/$id/edit': {
+      id: '/settings/users/$id/edit'
+      path: '/settings/users/$id/edit'
+      fullPath: '/settings/users/$id/edit'
+      preLoaderRoute: typeof SettingsUsersIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AlertsRoute: AlertsRoute,
   LoginRoute: LoginRoute,
+  AlertsIdRoute: AlertsIdRoute,
   AppCatalogNewRoute: AppCatalogNewRoute,
-  DevicesIdRoute: DevicesIdRoute,
   GroupsNewRoute: GroupsNewRoute,
   PoliciesNewRoute: PoliciesNewRoute,
+  ScriptRunsExecutionIdRoute: ScriptRunsExecutionIdRoute,
   ScriptsNewRoute: ScriptsNewRoute,
   SettingsSectionRoute: SettingsSectionRoute,
   SettingsRecoveryKeysRoute: SettingsRecoveryKeysRoute,
+  AlertsIndexRoute: AlertsIndexRoute,
   AppCatalogIndexRoute: AppCatalogIndexRoute,
   DevicesIndexRoute: DevicesIndexRoute,
   GroupsIndexRoute: GroupsIndexRoute,
   PoliciesIndexRoute: PoliciesIndexRoute,
   ScriptsIndexRoute: ScriptsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  AppCatalogIdEditRoute: AppCatalogIdEditRoute,
+  DevicesIdEditRoute: DevicesIdEditRoute,
+  GroupsIdEditRoute: GroupsIdEditRoute,
+  PoliciesIdEditRoute: PoliciesIdEditRoute,
+  ScriptsIdEditRoute: ScriptsIdEditRoute,
   SettingsEnrollSecretsNewRoute: SettingsEnrollSecretsNewRoute,
   SettingsUsersNewRoute: SettingsUsersNewRoute,
+  AppCatalogIdIndexRoute: AppCatalogIdIndexRoute,
+  DevicesIdIndexRoute: DevicesIdIndexRoute,
+  GroupsIdIndexRoute: GroupsIdIndexRoute,
+  PoliciesIdIndexRoute: PoliciesIdIndexRoute,
+  ScriptsIdIndexRoute: ScriptsIdIndexRoute,
   SettingsEnrollSecretsIndexRoute: SettingsEnrollSecretsIndexRoute,
   SettingsUsersIndexRoute: SettingsUsersIndexRoute,
+  SettingsEnrollSecretsIdEditRoute: SettingsEnrollSecretsIdEditRoute,
+  SettingsUsersIdEditRoute: SettingsUsersIdEditRoute,
+  SettingsUsersIdIndexRoute: SettingsUsersIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

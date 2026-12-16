@@ -6,7 +6,7 @@ import NewItemPage from '../../components/NewItemPage'
 import { useEnrollSecrets, useGroups } from '../../api/fleet'
 import { todo } from '../placeholder'
 
-export type EnrollSecret = { secret: string; group: string | null; created_at: string }
+export type EnrollSecret = { id: string; secret: string; group: string | null; created_at: string }
 
 function SecretCell({ secret }: { secret: string }) {
   const [shown, setShown] = useState(false)
@@ -36,6 +36,7 @@ export default function EnrollSecretsPage() {
   const secrets = useEnrollSecrets()
   const groups = useGroups()
   const rows: EnrollSecret[] = (secrets.data ?? []).map((s) => ({
+    id: s.id,
     secret: s.secret,
     group: s.group_id ? (groups.data?.find((g) => g.id === s.group_id)?.name ?? null) : null,
     created_at: s.created_at,
@@ -63,8 +64,9 @@ export default function EnrollSecretsPage() {
         loading={secrets.isPending}
         emptyTitle={secrets.error ? 'Could not load from Fleet' : 'No enroll secrets'}
         emptyDescription={secrets.error ? secrets.error.message : 'New devices cannot enroll until a secret is added.'}
-        rowActions={() => [
-          { label: 'Edit', icon: Pencil, onSelect: todo },
+        onRowClick={(s) => navigate({ to: '/settings/enroll-secrets/$id/edit', params: { id: s.id } })}
+        rowActions={(s) => [
+          { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/settings/enroll-secrets/$id/edit', params: { id: s.id } }) },
           { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
         ]}
       />

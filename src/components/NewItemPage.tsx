@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import BackCrumb, { type ParentPath } from './BackCrumb'
+import BackCrumb, { type Crumb } from './BackCrumb'
 
 // Header of a page under another one: a way back to it, the title and an optional line about the page.
 export default function NewItemPage({ parent, title, description, actions, children }: {
-  parent: { label: string; to: ParentPath }
+  parent: Crumb | Crumb[]
   title: string
   description?: ReactNode
   actions?: ReactNode // buttons on the title's line

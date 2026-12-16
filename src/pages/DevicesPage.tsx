@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { ExternalLink, Network, RefreshCw } from 'lucide-react'
+import { ExternalLink, Network, Pencil, RefreshCw } from 'lucide-react'
 import { platformLabel, useGroupAssignments, useGroups, useHosts, usedBy, type Host } from '../api/fleet'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
@@ -60,6 +60,7 @@ export default function DevicesPage() {
       emptyHint="Devices show here once they enroll."
       rowActions={(d) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => openDevice(d) },
+        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/devices/$id/edit', params: { id: String(d.id) } }) },
         { label: 'Change group', icon: Network, onSelect: todo },
         { label: 'Refetch', icon: RefreshCw, onSelect: todo },
       ]}

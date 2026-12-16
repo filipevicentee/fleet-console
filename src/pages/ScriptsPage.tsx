@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { Download, ExternalLink, Trash2 } from 'lucide-react'
+import { Download, ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
@@ -47,8 +47,10 @@ export default function ScriptsPage() {
       error={scripts.error}
       noun="scripts"
       emptyHint="Scripts you upload show here."
-      rowActions={() => [
-        { label: 'Open', icon: ExternalLink, onSelect: todo },
+      onRowClick={(r) => navigate({ to: '/scripts/$id', params: { id: String(r.id) } })}
+      rowActions={(r) => [
+        { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/scripts/$id', params: { id: String(r.id) } }) },
+        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/scripts/$id/edit', params: { id: String(r.id) } }) },
         { label: 'Download', icon: Download, onSelect: todo },
         { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
       ]}

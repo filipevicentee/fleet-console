@@ -79,9 +79,10 @@ export default function PoliciesPage() {
       error={policies.error}
       noun="policies"
       emptyHint="Policies you add show here."
-      rowActions={() => [
-        { label: 'Open', icon: ExternalLink, onSelect: todo },
-        { label: 'Edit', icon: Pencil, onSelect: todo },
+      onRowClick={(r) => navigate({ to: '/policies/$id', params: { id: String(r.id) } })}
+      rowActions={(r) => [
+        { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/policies/$id', params: { id: String(r.id) } }) },
+        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/policies/$id/edit', params: { id: String(r.id) } }) },
         { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
       ]}
       bulkActions={() => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: todo }]}

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { getRouteApi } from '@tanstack/react-router'
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
-  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostSoftware, useHostUsedBy,
-  useLockStatus, useScriptRuns, type HostDetails, type HostSoftware, type HostStatus, type ScriptRun,
+  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostScriptActivities, useHostSoftware, useHostUsedBy,
+  useLockStatus, useScriptResult, useScriptRuns, type HostDetails, type HostScriptActivity, type HostSoftware, type HostStatus,
 } from '../../api/fleet'
 import ActionMenu, { type MenuItem } from '../../components/ActionMenu'
 import Badge, { type BadgeColor } from '../../components/Badge'
@@ -15,10 +15,11 @@ import DataList, { type ColumnDef } from '../../components/DataList'
 import { formatBytes, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { PAGE_SIZES } from '../../utils/pagination'
 import { todo } from '../placeholder'
+import { resultOf, runStartedBy } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
 
-const route = getRouteApi('/devices/$id')
+const route = getRouteApi('/devices/$id/')
 
 const STATUS: Record<HostStatus, { label: string; color: BadgeColor }> = {
   online: { label: 'Online', color: 'green' },
@@ -70,11 +71,13 @@ function Policies({ host }: { host: HostDetails }) {
       ) : (
         <ul className="-mx-2 flex flex-col">
           {policies.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition hover:bg-hover">
-              <span className="min-w-0 flex-1 truncate text-text-1">{p.name}</span>
-              {p.response === 'pass' && <Badge color="green">Pass</Badge>}
-              {p.response === 'fail' && <Badge color="red">Fail</Badge>}
-              {!p.response && <Badge>No answer</Badge>}
+            <li key={p.id}>
+              <Link to="/policies/$id" params={{ id: String(p.id) }} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition hover:bg-hover">
+                <span className="min-w-0 flex-1 truncate text-text-1">{p.name}</span>
+                {p.response === 'pass' && <Badge color="green">Pass</Badge>}
+                {p.response === 'fail' && <Badge color="red">Fail</Badge>}
+                {!p.response && <Badge>No answer</Badge>}
+              </Link>
             </li>
           ))}
         </ul>
@@ -115,30 +118,45 @@ function SoftwareCard({ hostId }: { hostId: number }) {
   )
 }
 
-function runResult(r: ScriptRun) {
-  if (!r.finished_at) return 'Waiting for the device'
-  if (r.exit_code === null) return 'Canceled'
-  return r.exit_code === 0 ? 'Ran' : `Failed (exit code ${r.exit_code})`
+// Fleet's activity record has no exit code: each row reads its run's result (kept in the cache).
+function RunResultCell({ run }: { run: HostScriptActivity }) {
+  const result = useScriptResult(run.execution_id)
+  if (run.waiting) return <Badge color="yellow">Waiting for the device</Badge>
+  if (!result.data) return <span className="text-text-3">{result.error ? '-' : '…'}</span>
+  const res = resultOf(result.data)
+  return <Badge color={res.color}>{res.label}</Badge>
 }
-function runStartedBy(r: ScriptRun) {
-  if (r.source === 'policy') return `Policy: ${r.policy_name ?? 'deleted policy'}`
-  if (r.source === 'user') return r.user_email ?? 'A user'
-  if (r.source === 'device') return r.user_email ? `${r.user_email}, at the device` : "The device's user"
-  return 'Fleet, as a follow-up'
-}
-const runColumns: ColumnDef<ScriptRun>[] = [
-  { key: 'queued_at', label: 'When', width: '150px', format: 'relative' },
+
+const runColumns: ColumnDef<HostScriptActivity & { started_by: string }>[] = [
+  { key: 'created_at', label: 'When', width: '150px', format: 'relative' },
   { key: 'script_name', label: 'Script', width: 'minmax(180px, 1.5fr)' },
-  { key: 'started_by', label: 'Started by', width: 'minmax(200px, 1.5fr)', render: runStartedBy, exportValue: runStartedBy },
-  { key: 'result', label: 'Result', width: 'minmax(140px, 1fr)', render: (r) => <span className={r.exit_code && r.finished_at ? 'text-destructive' : ''}>{runResult(r)}</span>, exportValue: runResult },
+  { key: 'started_by', label: 'Started by', width: 'minmax(180px, 1.5fr)' },
+  { key: 'result', label: 'Result', width: 'minmax(170px, 1fr)', render: (r) => <RunResultCell run={r} />, exportValue: () => '' },
 ]
 
 function Runs({ hostId }: { hostId: number }) {
-  const runs = useScriptRuns()
-  const rows = (runs.data ?? []).filter((r) => r.host_id === hostId)
+  const navigate = useNavigate()
+  const activities = useHostScriptActivities(hostId)
+  const ours = useScriptRuns()
+  const [page, setPage] = useState(1)
+  const [per, setPer] = useState<number>(PAGE_SIZES[0])
+  const all = (activities.data ?? []).map((a) => {
+    const run = ours.data?.find((r) => r.execution_id === a.execution_id)
+    return { ...a, started_by: run ? runStartedBy(run) : a.actor ?? (a.policy_name ? `Policy: ${a.policy_name}` : 'Fleet') }
+  })
+  const rows = all.slice((page - 1) * per, page * per)
   return (
-    <Card title="Script runs" link={{ label: 'All runs', to: '/alerts', search: { tab: 'runs' } }}>
-      <DataList rows={rows} columns={runColumns} getId={(r) => r.id} loading={runs.isPending} emptyTitle={runs.error ? 'Could not load from Fleet' : 'No scripts ran on this device'} emptyDescription={runs.error?.message} />
+    <Card title="Script runs" link={{ label: 'All automatic runs', to: '/alerts', search: { tab: 'runs' } }}>
+      <DataList
+        rows={rows}
+        columns={runColumns}
+        getId={(r) => r.execution_id}
+        loading={activities.isPending}
+        onRowClick={(r) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })}
+        emptyTitle={activities.error ? 'Could not load from Fleet' : 'No scripts ran on this device'}
+        emptyDescription={activities.error?.message}
+        pagination={all.length > PAGE_SIZES[0] ? { page, perPage: per, total: all.length, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } } : undefined}
+      />
     </Card>
   )
 }
@@ -154,6 +172,7 @@ function UsedBy({ hostId, editable, onEdit }: { hostId: number; editable: boolea
 
 export default function DevicePage() {
   const { id: idParam } = route.useParams()
+  const navigate = route.useNavigate()
   const id = Number(idParam)
   const { data: me } = useMe()
   const host = useHost(id)
@@ -239,6 +258,9 @@ export default function DevicePage() {
         </div>
         {editable && (
           <div className="flex gap-2">
+            <Button variant="outlined" size="sm" icon={<Pencil />} onClick={() => navigate({ to: '/devices/$id/edit', params: { id: idParam } })}>
+              Edit
+            </Button>
             <Button variant="outlined" size="sm" icon={<RefreshCw />} onClick={todo}>
               Refetch
             </Button>

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { api, withQuery } from './client'
+import { api, apiText, withQuery } from './client'
 
 // --- Fleet's own data -------------------------------------------------------
 
@@ -138,13 +138,18 @@ export type GroupEnrollSecret = { id: string; secret: string; created_at: string
 export const useEnrollSecrets = () =>
   useQuery({ queryKey: ['enroll_secrets'], queryFn: async () => (await api<{ enroll_secrets: GroupEnrollSecret[] | null }>('GET', '/custom/groups/enroll_secrets')).enroll_secrets ?? [] })
 
-export type PolicyAutomation = { policy_id: number; action: 'check' | 'notify' | 'script' }
+export type PolicyAutomation = {
+  policy_id: number; action: 'check' | 'notify' | 'script'; script_windows: string; script_macos: string
+  attempts: number; wait_minutes: number; when_exhausted: 'notify' | 'nothing'; paused: boolean
+}
 export type AutomationOverview = { enabled: boolean; policies: Record<string, PolicyAutomation>; scripts: { value: string; name: string; platform: string; builtin: boolean }[] }
 export const useAutomation = () => useQuery({ queryKey: ['automation'], queryFn: () => api<AutomationOverview>('GET', '/custom/automation') })
 
 export type CatalogApp = {
   id: number; name: string; platform: 'windows' | 'darwin'; kind: string; version: string; file_name: string; size: number
   all_groups: boolean; group_ids: number[]; url: string; has_file: boolean; link_problem?: string
+  sha256: string; install_args: string; signer: string; url_signer: string; uploaded_by: string; uploaded_at: string
+  link_checked_at?: string; link_problem_at?: string
 }
 export const useApps = () =>
   useQuery({ queryKey: ['apps'], queryFn: () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps') })
@@ -183,7 +188,7 @@ export function markerOf(lock?: Lock | null, erase?: Erase | null): { label: str
 }
 
 export type Notification = {
-  id: number; type: string; host_id: number; host_name: string; host_exists: boolean; policy_name?: string; script_name?: string
+  id: number; type: string; host_id: number; host_name: string; host_exists: boolean; host_platform?: string; policy_id?: number; policy_name?: string; script_name?: string
   actor?: string; detail?: string; subject?: string; link?: string; created_at: string; closed_at?: string; closed_by?: string; needs_attention: boolean; open: boolean
 }
 export const useNotifications = (show: string, type?: string) =>
@@ -197,7 +202,84 @@ export const useOpenCount = () =>
 
 export type ScriptRun = {
   id: number; host_id: number; host_name: string; host_exists: boolean; script_name: string; source: 'policy' | 'system' | 'user' | 'device'
-  policy_id?: number; policy_name?: string; user_email?: string; queued_at: string; finished_at?: string; exit_code: number | null
+  policy_id?: number; policy_name?: string; user_email?: string; execution_id: string; queued_at: string; finished_at?: string; exit_code: number | null
 }
 export const useScriptRuns = () =>
   useQuery({ queryKey: ['script_runs'], queryFn: async () => (await api<{ runs: ScriptRun[] | null }>('GET', '/custom/script_runs')).runs ?? [], refetchInterval: 60_000 })
+
+// --- One item, for the detail pages ------------------------------------------
+
+export type ScriptResult = {
+  script_contents: string; script_id: number | null; exit_code: number | null; output: string; message: string
+  hostname: string; host_timeout: boolean; host_id: number; execution_id: string; runtime: number; created_at: string
+}
+export const useScriptResult = (executionId: string) =>
+  useQuery({ queryKey: ['script_result', executionId], queryFn: () => api<ScriptResult>('GET', `/scripts/results/${encodeURIComponent(executionId)}`) })
+
+// Scripts that ran on a device (Fleet records each finished run as a "ran_script" activity) and
+// the ones still waiting for it.
+export type HostScriptActivity = {
+  execution_id: string; script_name: string; created_at: string; actor: string | null; policy_name: string | null; waiting: boolean
+}
+type RanScriptActivity = {
+  created_at: string; actor_full_name?: string | null; actor_email?: string | null; type: string
+  details?: { script_execution_id?: string; script_name?: string; policy_name?: string | null } | null
+}
+export const useHostScriptActivities = (hostId: number) =>
+  useQuery({
+    queryKey: ['host', hostId, 'script_activities'],
+    queryFn: async () => {
+      const [past, upcoming] = await Promise.all([
+        api<{ activities: RanScriptActivity[] | null }>('GET', withQuery(`/hosts/${hostId}/activities`, { page: 0, per_page: 100 })),
+        api<{ activities: RanScriptActivity[] | null }>('GET', withQuery(`/hosts/${hostId}/activities/upcoming`, { page: 0, per_page: 100 })),
+      ])
+      const pick = (list: RanScriptActivity[] | null, waiting: boolean): HostScriptActivity[] =>
+        (list ?? [])
+          .filter((a) => a.type === 'ran_script' && a.details?.script_execution_id)
+          .map((a) => ({
+            execution_id: a.details!.script_execution_id!,
+            script_name: a.details?.script_name || 'Script',
+            created_at: a.created_at,
+            actor: a.actor_full_name || a.actor_email || null,
+            policy_name: a.details?.policy_name ?? null,
+            waiting,
+          }))
+      return [...pick(upcoming.activities, true), ...pick(past.activities, false)]
+    },
+    enabled: hostId > 0,
+    refetchInterval: 60_000,
+  })
+
+export type GroupDetail = Group & {
+  policy_ids: number[] | null
+  hosts: { id: number; display_name: string; hostname: string; platform: string; hardware_serial: string }[] | null
+}
+export const useGroup = (id: number) =>
+  useQuery({ queryKey: ['groups', id], queryFn: async () => (await api<{ group: GroupDetail }>('GET', `/custom/groups/${id}`)).group })
+
+export type PolicyDetails = Policy & {
+  query: string; description: string; resolution?: string | null; author_name: string; author_email: string; created_at: string; updated_at: string
+}
+export const usePolicy = (id: number) =>
+  useQuery({ queryKey: ['policies', id], queryFn: async () => (await api<{ policy: PolicyDetails }>('GET', `/policies/${id}`)).policy })
+
+// Fleet policies that are built-in ones now: their name and query cannot be changed.
+export const useBuiltinPolicyIds = () =>
+  useQuery({ queryKey: ['builtin_policies'], queryFn: async () => (await api<{ policy_ids: number[] | null }>('GET', '/custom/builtin_policies')).policy_ids ?? [] })
+
+export const usePolicyRuns = (policyId: number) =>
+  useQuery({
+    queryKey: ['script_runs', 'policy', policyId],
+    queryFn: async () => (await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { policy_id: policyId }))).runs ?? [],
+  })
+
+export const useScript = (id: number) =>
+  useQuery({ queryKey: ['scripts', id], queryFn: () => api<Script>('GET', `/scripts/${id}`) })
+export const useScriptContents = (id: number) =>
+  useQuery({ queryKey: ['scripts', id, 'contents'], queryFn: () => apiText(withQuery(`/scripts/${id}`, { alt: 'media' })) })
+
+export type FleetUserDetails = FleetUser & {
+  created_at: string; updated_at: string; mfa_enabled?: boolean; force_password_reset: boolean; gravatar_url?: string
+}
+export const useUser = (id: number) =>
+  useQuery({ queryKey: ['users', id], queryFn: async () => (await api<{ user: FleetUserDetails }>('GET', `/users/${id}`)).user })

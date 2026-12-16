@@ -31,7 +31,7 @@ export const withQuery = (path: string, query: Query = {}) => {
   return qs ? `${path}?${qs}` : path
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request(method: string, path: string, body?: unknown) {
   const token = getToken()
   const res = await fetch(BASE + path, {
     method,
@@ -46,7 +46,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   try {
     data = text ? JSON.parse(text) : undefined
   } catch {
-    // not JSON, e.g. the dev server's own error page
+    // not JSON: a script's contents, or the dev server's own error page
   }
   if (!res.ok) {
     if (res.status === 401 && path !== '/login') {
@@ -60,5 +60,14 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     const reason = err.errors?.find((e) => e.reason)?.reason
     throw new ApiError(res.status, reason || err.message || (res.status === 502 || res.status === 504 ? 'Fleet could not be reached.' : `Fleet answered ${res.status}.`), fields)
   }
-  return data as T
+  return { text, data }
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await request(method, path, body)).data as T
+}
+
+// For Fleet's answers that are not JSON, such as a saved script's contents.
+export async function apiText(path: string): Promise<string> {
+  return (await request('GET', path)).text
 }

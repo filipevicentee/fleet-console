@@ -98,7 +98,7 @@ export default function Dropdown({
         disabled={disabled}
         aria-expanded={open}
         onClick={() => !disabled && setOpen((o) => !o)}
-        className={`flex justify-between items-center w-full px-3 py-2 cursor-pointer border border-border rounded-lg bg-bg hover:bg-hover focus:outline-none focus:ring-2 focus:ring-active focus:border-accent transition text-base sm:text-sm`}
+        className={`flex h-8 justify-between items-center w-full px-3 cursor-pointer border border-border rounded-lg bg-bg hover:bg-hover focus:outline-none focus:ring-2 focus:ring-active focus:border-accent transition text-sm disabled:cursor-not-allowed disabled:opacity-70`}
       >
         <span className="flex items-center gap-2 min-w-0">
           {selectedOptions.some((o) => o.color) && (

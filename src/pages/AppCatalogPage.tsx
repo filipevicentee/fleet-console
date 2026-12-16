@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { FileUp, Pencil, Trash2 } from 'lucide-react'
+import { ExternalLink, FileUp, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
@@ -75,9 +75,11 @@ export default function AppCatalogPage() {
       error={apps.error}
       noun="apps"
       emptyHint="Apps you add to the catalog show here."
-      rowActions={() => [
-        { label: 'Edit', icon: Pencil, onSelect: todo },
-        { label: 'Replace file', icon: FileUp, onSelect: todo },
+      onRowClick={(r) => navigate({ to: '/app-catalog/$id', params: { id: String(r.id) } })}
+      rowActions={(r) => [
+        { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/app-catalog/$id', params: { id: String(r.id) } }) },
+        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/app-catalog/$id/edit', params: { id: String(r.id) } }) },
+        { label: 'Replace file', icon: FileUp, onSelect: () => navigate({ to: '/app-catalog/$id/edit', params: { id: String(r.id) } }) },
         { label: 'Remove', icon: Trash2, destructive: true, onSelect: todo },
       ]}
       bulkActions={() => [{ label: 'Remove', icon: Trash2, destructive: true, onSelect: todo }]}

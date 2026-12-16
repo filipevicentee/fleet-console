@@ -53,9 +53,10 @@ export default function GroupsPage() {
       error={groups.error}
       noun="groups"
       emptyHint="Groups you add show here."
-      rowActions={() => [
-        { label: 'Open', icon: ExternalLink, onSelect: todo },
-        { label: 'Rename', icon: Pencil, onSelect: todo },
+      onRowClick={(r) => navigate({ to: '/groups/$id', params: { id: String(r.id) } })}
+      rowActions={(r) => [
+        { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/groups/$id', params: { id: String(r.id) } }) },
+        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/groups/$id/edit', params: { id: String(r.id) } }) },
         { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
       ]}
       bulkActions={() => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: todo }]}

@@ -33,7 +33,10 @@ export const isNotificationType = (v: unknown): v is NotificationType => typeof 
 export type Notification = {
   id: number
   type: NotificationType
+  host_id: number
   host_name: string
+  host_exists: boolean // false once the device was deleted from Fleet
+  policy_id?: number
   policy_name?: string
   script_name?: string
   actor?: string // who did it, for the record-only kinds
@@ -56,11 +59,48 @@ export const SHOW_OPTIONS: { value: Show; label: string }[] = [
   { value: 'all', label: 'All' },
 ]
 
-export function matchesShow(n: Notification, show: Show) {
-  if (show === 'attention') return n.needs_attention && n.open
-  if (show === 'info') return !n.needs_attention
-  if (show === 'closed') return n.needs_attention && !n.open
-  return true
+// How serious an entry that needs attention is. The server says only "needs attention" or "a record";
+// the levels are this page's own.
+export type Severity = 'critical' | 'warning' | 'request' | 'info'
+
+const SEVERITY: Partial<Record<NotificationType, Severity>> = {
+  fix_did_not_help: 'critical',
+  erase_failed: 'critical',
+  erase_not_stopped: 'critical',
+  lock_failed: 'critical',
+  lock_key_kept: 'critical',
+  policy_failed: 'warning',
+  script_failed: 'warning',
+  check_not_answering: 'warning',
+  erase_unclear: 'warning',
+  lock_unclear: 'warning',
+  lock_not_restarted: 'warning',
+  app_install_failed: 'warning',
+  app_requested: 'request',
+}
+
+export const severityOf = (type: NotificationType): Severity => SEVERITY[type] ?? 'info'
+
+export const SEVERITY_BADGE: Record<Severity, { label: string; color: 'red' | 'yellow' | 'blue' | 'gray' }> = {
+  critical: { label: 'Critical', color: 'red' },
+  warning: { label: 'Warning', color: 'yellow' },
+  request: { label: 'Request', color: 'blue' },
+  info: { label: 'Info', color: 'gray' },
+}
+
+// The kinds each status can list: open and closed entries are the ones that need attention,
+// "Information" is the record-only kinds (as the server filters them).
+export function typesFor(show: Show): NotificationType[] {
+  const all = Object.keys(TYPE_LABELS) as NotificationType[]
+  if (show === 'info') return all.filter((t) => severityOf(t) === 'info')
+  if (show === 'all') return all
+  return all.filter((t) => severityOf(t) !== 'info')
+}
+
+export function statusText(n: Notification) {
+  if (!n.needs_attention) return 'For information'
+  if (n.open) return 'Open'
+  return n.closed_by === 'resolved' ? 'Resolved' : `Done by ${n.closed_by ?? 'someone'}`
 }
 
 // The sentence that says what happened, as plain text (for search and CSV).

@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { KeyRound, LogOut, Pencil, Trash2 } from 'lucide-react'
+import { ExternalLink, KeyRound, LogOut, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../../components/DataList'
 import ListPage from '../../components/ListPage'
 import type { ListSearch } from '../../utils/listSearch'
@@ -69,8 +69,10 @@ export default function UsersPage() {
       error={users.error}
       noun="users"
       emptyHint="People and API-only users you add show here."
+      onRowClick={(r) => { if (r.status !== 'invite_pending') navigate({ to: '/settings/users/$id', params: { id: String(r.id) } }) }}
       rowActions={(u) => [
-        { label: 'Edit', icon: Pencil, onSelect: todo },
+        ...(u.status === 'invite_pending' ? [] : [{ label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/settings/users/$id', params: { id: String(u.id) } }) }]),
+        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/settings/users/$id/edit', params: { id: String(u.id) } }), disabled: u.status === 'invite_pending' },
         { label: 'Require password reset', icon: KeyRound, onSelect: todo, disabled: u.sso_enabled || u.api_only || u.status === 'invite_pending' },
         { label: 'Sign out everywhere', icon: LogOut, onSelect: todo, disabled: u.status === 'invite_pending' },
         { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },
