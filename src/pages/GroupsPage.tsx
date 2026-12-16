@@ -3,6 +3,8 @@ import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { useGroups } from '../api/fleet'
+import { clientList } from '../utils/clientList'
 import { todo } from './placeholder'
 
 const route = getRouteApi('/groups/')
@@ -13,7 +15,6 @@ export type Group = {
   devices: number
   policies: number
   enroll_secret_linked: boolean
-  created_at: string
 }
 
 const columns: ColumnDef<Group>[] = [
@@ -27,7 +28,6 @@ const columns: ColumnDef<Group>[] = [
     render: (g) => (g.enroll_secret_linked ? 'Linked' : <span className="text-text-3">-</span>),
     exportValue: (g) => (g.enroll_secret_linked ? 'Linked' : ''),
   },
-  { key: 'created_at', label: 'Created', width: 'minmax(150px, 1fr)', format: 'date' },
 ]
 
 export default function GroupsPage() {
@@ -35,8 +35,9 @@ export default function GroupsPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: load from our groups API.
-  const rows: Group[] = []
+  const groups = useGroups()
+  const all: Group[] = (groups.data ?? []).map((g) => ({ id: g.id, name: g.name, devices: g.host_count, policies: g.policy_count, enroll_secret_linked: !!g.has_enroll_secret }))
+  const { rows, total } = clientList(all, search, (g) => [g.name])
 
   return (
     <ListPage
@@ -47,7 +48,9 @@ export default function GroupsPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={0}
+      total={total}
+      loading={groups.isPending}
+      error={groups.error}
       noun="groups"
       emptyHint="Groups you add show here."
       rowActions={() => [

@@ -3,6 +3,8 @@ import { Download, ExternalLink, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { useScripts } from '../api/fleet'
+import { clientList } from '../utils/clientList'
 import { todo } from './placeholder'
 
 const route = getRouteApi('/scripts/')
@@ -27,8 +29,9 @@ export default function ScriptsPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: load from Fleet's scripts API.
-  const rows: Script[] = []
+  const scripts = useScripts()
+  const all: Script[] = (scripts.data ?? []).map((s) => ({ ...s, platform: s.name.endsWith('.ps1') ? 'Windows' : 'macOS' }))
+  const { rows, total } = clientList(all, search, (s) => [s.name])
 
   return (
     <ListPage
@@ -39,7 +42,9 @@ export default function ScriptsPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={0}
+      total={total}
+      loading={scripts.isPending}
+      error={scripts.error}
       noun="scripts"
       emptyHint="Scripts you upload show here."
       rowActions={() => [

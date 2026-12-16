@@ -7,7 +7,7 @@ import { Button } from './Button'
 import FormField from './FormField'
 import { ConfirmDialog } from './Modal'
 
-type Props = {
+export type GenericFormProps = {
   fields: FieldDef[]
   initial?: FormValues // an existing record (has an id) or starting values for a new one
   // Saves the checked, converted values of the shown fields. Throw a FormError to show what went wrong.
@@ -56,7 +56,7 @@ function convert(f: FieldDef, v: unknown): unknown {
 export default function GenericFormPage({
   fields, initial = {}, onSave, onDelete, fallbackURL, title, saveLabel = 'Save',
   deleteMessage = 'Are you sure you want to delete this? This cannot be undone.',
-}: Props) {
+}: GenericFormProps) {
   const navigate = useNavigate()
   const router = useRouter()
   const isNew = initial.id == null

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { Check, Download } from 'lucide-react'
 import { Button } from '../../components/Button'
@@ -11,8 +10,8 @@ import { formatDateTime, formatRelative } from '../../utils/format'
 import type { ListSearch } from '../../utils/listSearch'
 import { PAGE_SIZES } from '../../utils/pagination'
 import { todo } from '../placeholder'
-import { matchesShow, sentence, SHOW_OPTIONS, TYPE_LABELS, type Notification, type NotificationType, type Show } from './notificationTypes'
-import { sampleNotifications, sampleRuns, type ScriptRun } from './sampleAlerts'
+import { sentence, SHOW_OPTIONS, TYPE_LABELS, type Notification, type NotificationType, type Show } from './notificationTypes'
+import { useAutomation, useNotifications, useScriptRuns, type ScriptRun } from '../../api/fleet'
 import type { AlertsSearch } from './alertsSearch'
 
 const route = getRouteApi('/alerts')
@@ -28,7 +27,7 @@ const when = <T extends { created_at?: string; queued_at?: string }>(key: 'creat
 
 const notificationColumns: ColumnDef<Notification>[] = [
   when('created_at'),
-  { key: 'type', label: 'Type', width: 'minmax(150px, 1fr)', render: (n) => TYPE_LABELS[n.type], exportValue: (n) => TYPE_LABELS[n.type] },
+  { key: 'type', label: 'Type', width: 'minmax(150px, 1fr)', render: (n) => TYPE_LABELS[n.type] ?? n.type, exportValue: (n) => TYPE_LABELS[n.type] ?? n.type },
   {
     key: 'what', label: 'What happened', width: 'minmax(320px, 3fr)',
     render: (n) => (
@@ -113,8 +112,10 @@ export default function AlertsPage() {
   const setSearch = (patch: Partial<AlertsSearch>) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const tab = search.tab ?? 'notifications'
   const show = search.show ?? 'attention'
-  // TODO: GET/PUT /api/latest/fleet/custom/automation
-  const [automatic, setAutomatic] = useState(true)
+  const automation = useAutomation()
+  const automatic = automation.data?.enabled ?? false
+  const runs = useScriptRuns()
+  const notifications = useNotifications(show, search.type)
 
   const tabs = (
     <SegmentedControl
@@ -126,15 +127,15 @@ export default function AlertsPage() {
   )
 
   if (tab === 'runs') {
-    // TODO: GET /api/latest/fleet/custom/notifications/runs
-    const rows = sampleRuns.filter((r) => matchesQ(search.q, r.host_name, r.script_name, runStartedBy(r)))
+    const rows = (runs.data ?? []).filter((r) => matchesQ(search.q, r.host_name, r.script_name, runStartedBy(r)))
     return (
       <ListPage
         title="Alerts"
         toolbar={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="w-72">{tabs}</div>
-            <Toggle checked={automatic} onChange={setAutomatic} label={automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'} />
+            {/* TODO: PUT /custom/automation (next round, with the other saves) */}
+            <Toggle checked={automatic} onChange={todo} label={automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'} />
           </div>
         }
         selectable={false}
@@ -144,16 +145,16 @@ export default function AlertsPage() {
         columns={runColumns}
         rows={page(rows, search)}
         total={rows.length}
+        loading={runs.isPending}
+        error={runs.error}
         noun="runs"
         emptyHint="Scripts that run because a device failed a policy, and the built-in scripts, are listed here."
       />
     )
   }
 
-  // TODO: GET /api/latest/fleet/custom/notifications?show=…&type=…
-  const rows = sampleNotifications.filter(
-    (n) => matchesShow(n, show) && (!search.type || n.type === search.type) && matchesQ(search.q, sentence(n), n.detail, TYPE_LABELS[n.type]),
-  )
+  // The server filters by status and type; the search box filters what came back.
+  const rows = ((notifications.data?.notifications ?? []) as Notification[]).filter((n) => matchesQ(search.q, sentence(n), n.detail, TYPE_LABELS[n.type]))
 
   return (
     <ListPage
@@ -181,6 +182,8 @@ export default function AlertsPage() {
       columns={notificationColumns}
       rows={page(rows, search)}
       total={rows.length}
+      loading={notifications.isPending}
+      error={notifications.error}
       noun={search.type ? `"${TYPE_LABELS[search.type]}" entries` : 'notifications'}
       emptyHint={show === 'attention' ? 'Nothing needs attention.' : 'Nothing here yet.'}
       bulkActions={() => [{ label: 'Mark as done', icon: Check, onSelect: todo }]}

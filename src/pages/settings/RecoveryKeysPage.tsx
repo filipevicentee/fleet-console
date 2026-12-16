@@ -4,6 +4,8 @@ import type { ColumnDef } from '../../components/DataList'
 import ListPage from '../../components/ListPage'
 import { formatDateTime, formatRelative } from '../../utils/format'
 import type { ListSearch } from '../../utils/listSearch'
+import { useKeyArchive } from '../../api/fleet'
+import { clientList } from '../../utils/clientList'
 import { todo } from '../placeholder'
 
 const route = getRouteApi('/settings/recovery-keys')
@@ -36,8 +38,17 @@ export default function RecoveryKeysPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: GET /api/latest/fleet/custom/recovery_keys/archive?query=…; reveal with POST …/archive/{id}/reveal.
-  const rows: ArchivedKey[] = []
+  // The server searches by serial number, name or key ID.
+  const archive = useKeyArchive(search.q ?? '')
+  const all: ArchivedKey[] = (archive.data ?? []).map((k) => ({
+    id: k.id,
+    device: k.host_name || k.computer || k.hostname || `Device ${k.id}`,
+    serial: k.hardware_serial,
+    key_id: k.recovery_key_id,
+    stored_at: k.stored_at,
+    last_shown_at: k.last_viewed_at ?? null,
+  }))
+  const { rows, total } = clientList(all, { ...search, q: undefined }, () => [])
 
   return (
     <ListPage
@@ -49,7 +60,9 @@ export default function RecoveryKeysPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={0}
+      total={total}
+      loading={archive.isPending}
+      error={archive.error}
       noun="keys"
       emptyHint="When a device with a stored recovery key is deleted from Fleet, its key is kept here."
       rowActions={() => [{ label: 'Show key', icon: Eye, onSelect: todo }]}

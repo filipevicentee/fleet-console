@@ -1,4 +1,4 @@
-import GenericFormPage from '../../components/GenericFormPage'
+import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
 import { notConnected } from '../placeholder'
 import { urlProblem, check } from './checks'
@@ -47,10 +47,10 @@ async function saveServer(v: FormValues) {
 export default function AdvancedSettings() {
   return (
     <>
-      <GenericFormPage title="Device lifecycle" fields={lifecycle} initial={{ 'host_expiry_settings.host_expiry_window': 30 }} onSave={notConnected} />
-      <GenericFormPage title="Activity and data" fields={retention} initial={{ 'activity_expiry_settings.activity_expiry_window': 30, store_report_results: true, hosts_online_history: true }} onSave={notConnected} />
-      <GenericFormPage title="Features" fields={features} initial={{ live_reports: true, scripts: true, ai_features: true }} onSave={notConnected} />
-      <GenericFormPage title="Server and email" fields={server} initial={{ 'smtp_settings.verify_ssl_certs': true, 'smtp_settings.enable_start_tls': true }} onSave={saveServer} />
+      <ConfigForm title="Device lifecycle" fields={lifecycle} initial={{ 'host_expiry_settings.host_expiry_window': 30 }} onSave={notConnected} />
+      <ConfigForm title="Activity and data" fields={retention} initial={{ 'activity_expiry_settings.activity_expiry_window': 30, store_report_results: true, hosts_online_history: true }} onSave={notConnected} />
+      <ConfigForm title="Features" fields={features} initial={{ live_reports: true, scripts: true, ai_features: true }} onSave={notConnected} />
+      <ConfigForm title="Server and email" fields={server} initial={{ 'smtp_settings.verify_ssl_certs': true, 'smtp_settings.enable_start_tls': true }} onSave={saveServer} />
     </>
   )
 }

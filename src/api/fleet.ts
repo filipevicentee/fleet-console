@@ -1,0 +1,203 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api, withQuery } from './client'
+
+// --- Fleet's own data -------------------------------------------------------
+
+export type HostStatus = 'online' | 'offline' | 'new' | 'missing'
+export type DeviceMapping = { email: string; source: string }
+
+export type Host = {
+  id: number
+  display_name: string
+  hostname: string
+  computer_name: string
+  platform: string
+  status: HostStatus
+  seen_time: string
+  hardware_serial: string
+  device_mapping?: DeviceMapping[] | null
+}
+
+export type HostDetails = Host & {
+  os_version: string
+  hardware_model: string
+  cpu_brand: string
+  memory: number
+  gigs_disk_space_available: number
+  gigs_total_disk_space: number
+  primary_ip: string
+  orbit_version: string | null
+  osquery_version: string
+  last_enrolled_at: string
+  mdm?: { enrollment_status: string | null } | null
+  policies?: { id: number; name: string; response: 'pass' | 'fail' | '' }[] | null
+  users?: { username: string; uid: number; type: string }[] | null
+}
+
+export const isWindows = (platform: string) => platform === 'windows'
+export const isMac = (platform: string) => platform === 'darwin'
+export const platformLabel = (platform: string) =>
+  ({ darwin: 'macOS', windows: 'Windows', ubuntu: 'Ubuntu', linux: 'Linux', ios: 'iOS', ipados: 'iPadOS', chrome: 'ChromeOS', android: 'Android' })[platform] ?? platform
+
+// The "Used by" email: ours (source "custom") first.
+export const usedBy = (mapping?: DeviceMapping[] | null) =>
+  (mapping ?? []).find((m) => m.source === 'custom')?.email ?? (mapping ?? [])[0]?.email ?? null
+
+export type ListParams = { page?: number; perPage?: number; q?: string }
+
+export function useHosts({ page = 1, perPage = 20, q }: ListParams, extra: Record<string, string | number> = {}) {
+  return useQuery({
+    queryKey: ['hosts', page, perPage, q ?? '', extra],
+    queryFn: async () => {
+      const query = { query: q, ...extra }
+      const [list, count] = await Promise.all([
+        api<{ hosts: Host[] }>('GET', withQuery('/hosts', { ...query, page: page - 1, per_page: perPage, device_mapping: true, order_key: 'display_name', order_direction: 'asc' })),
+        api<{ count: number }>('GET', withQuery('/hosts/count', query)),
+      ])
+      return { hosts: list.hosts ?? [], count: count.count }
+    },
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const useHost = (id: number) =>
+  useQuery({ queryKey: ['host', id], queryFn: async () => (await api<{ host: HostDetails }>('GET', `/hosts/${id}`)).host })
+
+export const useHostUsedBy = (id: number) =>
+  useQuery({ queryKey: ['host', id, 'used_by'], queryFn: async () => usedBy((await api<{ device_mapping: DeviceMapping[] | null }>('GET', `/hosts/${id}/device_mapping`)).device_mapping) })
+
+export type HostSoftware = { id: number; name: string; display_name?: string; source: string; installed_versions?: { version: string }[] | null }
+
+export const useHostSoftware = (id: number, page: number, perPage: number) =>
+  useQuery({
+    queryKey: ['host', id, 'software', page, perPage],
+    queryFn: () => api<{ software: HostSoftware[] | null; count: number }>('GET', withQuery(`/hosts/${id}/software`, { page: page - 1, per_page: perPage, order_key: 'name' })),
+    placeholderData: keepPreviousData,
+  })
+
+export type HostSummary = { totals_hosts_count: number; online_count: number; offline_count: number; new_count: number; mia_count: number }
+export const useHostSummary = () => useQuery({ queryKey: ['host_summary'], queryFn: () => api<HostSummary>('GET', '/host_summary') })
+
+export type Policy = { id: number; name: string; platform: string; passing_host_count: number; failing_host_count: number; host_count_updated_at: string | null }
+export const usePolicies = () =>
+  useQuery({ queryKey: ['policies'], queryFn: async () => (await api<{ policies: Policy[] | null }>('GET', '/policies')).policies ?? [] })
+
+export type Script = { id: number; name: string; created_at: string; updated_at: string }
+export const useScripts = () =>
+  useQuery({ queryKey: ['scripts'], queryFn: async () => (await api<{ scripts: Script[] | null }>('GET', withQuery('/scripts', { per_page: 1000 }))).scripts ?? [] })
+
+export type FleetUser = { id: number; name: string; email: string; global_role: string | null; api_only: boolean; sso_enabled: boolean }
+export type Invite = { id: number; name: string; email: string; global_role: string | null; sso_enabled: boolean }
+export const useUsers = () =>
+  useQuery({
+    queryKey: ['users'],
+    queryFn: async () => {
+      const [u, i] = await Promise.all([
+        api<{ users: FleetUser[] | null }>('GET', '/users'),
+        api<{ invites: Invite[] | null }>('GET', '/invites').catch(() => ({ invites: [] })),
+      ])
+      return { users: u.users ?? [], invites: i.invites ?? [] }
+    },
+  })
+
+// Fleet's whole configuration; the settings pages read their fields from it.
+export type FleetConfig = Record<string, unknown>
+export const useConfig = () => useQuery({ queryKey: ['config'], queryFn: () => api<FleetConfig>('GET', '/config') })
+
+export type UptimePoint = { timestamp: string; value: number }
+// Devices that reported in each hour. Fleet's own chart asks for one day more than it shows.
+export const useUptime = (days: number) =>
+  useQuery({
+    queryKey: ['uptime', days],
+    queryFn: () => api<{ total_hosts: number; data: UptimePoint[] | null }>('GET', withQuery('/charts/uptime', { days: days + 1, resolution: 1, tz_offset: new Date().getTimezoneOffset() })),
+  })
+
+// Days until the Apple push certificate expires.
+export const useApnsDaysLeft = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['apns'],
+    queryFn: async () => {
+      const res = await api<{ renew_date: string }>('GET', '/apns')
+      return Math.ceil((new Date(res.renew_date).getTime() - Date.now()) / (24 * 60 * 60_000))
+    },
+    enabled,
+    retry: false,
+  })
+
+// --- Our fork's endpoints (/custom/...) -------------------------------------
+
+export type Group = { id: number; name: string; description: string; host_count: number; policy_count: number; has_enroll_secret?: boolean }
+export const useGroups = () =>
+  useQuery({ queryKey: ['groups'], queryFn: async () => (await api<{ groups: Group[] | null }>('GET', '/custom/groups')).groups ?? [] })
+
+export type GroupAssignments = { host_groups: Record<string, number>; policy_groups: Record<string, number[]> }
+export const useGroupAssignments = () =>
+  useQuery({ queryKey: ['groups', 'assignments'], queryFn: () => api<GroupAssignments>('GET', '/custom/groups/assignments') })
+
+export type GroupEnrollSecret = { id: string; secret: string; created_at: string; group_id: number | null }
+export const useEnrollSecrets = () =>
+  useQuery({ queryKey: ['enroll_secrets'], queryFn: async () => (await api<{ enroll_secrets: GroupEnrollSecret[] | null }>('GET', '/custom/groups/enroll_secrets')).enroll_secrets ?? [] })
+
+export type PolicyAutomation = { policy_id: number; action: 'check' | 'notify' | 'script' }
+export type AutomationOverview = { enabled: boolean; policies: Record<string, PolicyAutomation>; scripts: { value: string; name: string; platform: string; builtin: boolean }[] }
+export const useAutomation = () => useQuery({ queryKey: ['automation'], queryFn: () => api<AutomationOverview>('GET', '/custom/automation') })
+
+export type CatalogApp = {
+  id: number; name: string; platform: 'windows' | 'darwin'; kind: string; version: string; file_name: string; size: number
+  all_groups: boolean; group_ids: number[]; url: string; has_file: boolean; link_problem?: string
+}
+export const useApps = () =>
+  useQuery({ queryKey: ['apps'], queryFn: () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps') })
+
+export type RecoveryKeyStatus = { host_id: number; configured: boolean; keys: { recovery_key_id: string; stored_at: string; confirmed: boolean }[] | null; busy: boolean }
+export const useRecoveryKey = (hostId: number, enabled: boolean) =>
+  useQuery({ queryKey: ['host', hostId, 'recovery_key'], queryFn: () => api<RecoveryKeyStatus>('GET', `/custom/hosts/${hostId}/recovery_key`), enabled, retry: false })
+
+// Every call is recorded on the server as a view of the key, with the user's name.
+export const revealRecoveryKey = (hostId: number) =>
+  api<{ keys: { recovery_key_id: string; recovery_password: string }[] | null }>('POST', `/custom/hosts/${hostId}/recovery_key/reveal`)
+
+export type ArchivedKey = { id: number; host_name: string; computer: string; hostname: string; hardware_serial: string; recovery_key_id: string; stored_at: string; last_viewed_at?: string }
+export const useKeyArchive = (query: string) =>
+  useQuery({ queryKey: ['key_archive', query], queryFn: async () => (await api<{ keys: ArchivedKey[] | null }>('GET', withQuery('/custom/recovery_keys/archive', { query }))).keys ?? [] })
+
+type Lock = { status: 'pending' | 'locked' | 'failed' | 'canceled' | 'unclear'; picked_up_at?: string; unlocked_at?: string; not_restarted?: boolean; can_withdraw?: boolean }
+type Erase = { status: 'pending' | 'accepted' | 'failed' | 'canceled' | 'unclear'; picked_up_at?: string; outcome?: string; can_withdraw?: boolean }
+export const useLockStatus = (hostId: number, enabled: boolean) =>
+  useQuery({ queryKey: ['host', hostId, 'lock'], queryFn: () => api<{ can_lock: boolean; latest: Lock | null; key_problem?: string }>('GET', `/custom/hosts/${hostId}/lock`), enabled, retry: false })
+export const useEraseStatus = (hostId: number, enabled: boolean) =>
+  useQuery({ queryKey: ['host', hostId, 'erase'], queryFn: () => api<{ latest: Erase | null }>('GET', `/custom/hosts/${hostId}/erase`), enabled, retry: false })
+
+// The marker next to a device's name, as the fork's host page shows it.
+export function markerOf(lock?: Lock | null, erase?: Erase | null): { label: string; color: 'yellow' | 'red'; withdrawable: boolean } | null {
+  if (erase?.status === 'pending') return { label: erase.picked_up_at ? 'Erase picked up' : 'Erase pending', color: 'yellow', withdrawable: !!erase.can_withdraw }
+  if (erase?.status === 'unclear') return { label: 'Erase not confirmed', color: 'yellow', withdrawable: false }
+  if (erase?.status === 'accepted' && erase.outcome !== 'returned' && erase.outcome !== 'dismissed')
+    return { label: erase.outcome === 'still_there' ? 'Erase did not go through' : 'Erase accepted', color: erase.outcome === 'still_there' ? 'yellow' : 'red', withdrawable: false }
+  if (lock?.status === 'pending') return { label: lock.picked_up_at ? 'Lock picked up' : 'Lock pending', color: 'yellow', withdrawable: !!lock.can_withdraw }
+  const locked = !!lock && (lock.status === 'locked' || lock.status === 'unclear') && !lock.unlocked_at
+  if (!locked) return null
+  if (lock.status === 'unclear') return { label: 'Lock not confirmed', color: 'yellow', withdrawable: false }
+  if (lock.not_restarted) return { label: 'Locked, not restarted', color: 'yellow', withdrawable: false }
+  return { label: 'Locked', color: 'red', withdrawable: false }
+}
+
+export type Notification = {
+  id: number; type: string; host_id: number; host_name: string; host_exists: boolean; policy_name?: string; script_name?: string
+  actor?: string; detail?: string; subject?: string; link?: string; created_at: string; closed_at?: string; closed_by?: string; needs_attention: boolean; open: boolean
+}
+export const useNotifications = (show: string, type?: string) =>
+  useQuery({
+    queryKey: ['notifications', show, type ?? ''],
+    queryFn: () => api<{ notifications: Notification[] | null; open_count: number }>('GET', withQuery('/custom/notifications', { show, type })),
+    refetchInterval: 60_000,
+  })
+export const useOpenCount = () =>
+  useQuery({ queryKey: ['notifications', 'count'], queryFn: async () => (await api<{ open: number }>('GET', '/custom/notifications/count')).open, refetchInterval: 60_000 })
+
+export type ScriptRun = {
+  id: number; host_id: number; host_name: string; host_exists: boolean; script_name: string; source: 'policy' | 'system' | 'user' | 'device'
+  policy_id?: number; policy_name?: string; user_email?: string; queued_at: string; finished_at?: string; exit_code: number | null
+}
+export const useScriptRuns = () =>
+  useQuery({ queryKey: ['script_runs'], queryFn: async () => (await api<{ runs: ScriptRun[] | null }>('GET', '/custom/script_runs')).runs ?? [], refetchInterval: 60_000 })

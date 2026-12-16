@@ -1,4 +1,5 @@
-import GenericFormPage from '../../components/GenericFormPage'
+import { usePolicies } from '../../api/fleet'
+import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
 import { notConnected } from '../placeholder'
 import { check, urlProblem } from './checks'
@@ -21,13 +22,12 @@ const hostFields: FieldDef[] = [
 ]
 
 // Fleet: Policies → Manage automations → Other workflows → Webhook.
-const policyFields: FieldDef[] = [
+const policyFields = (policies: { id: number; name: string }[]): FieldDef[] => [
   { name: 'failing_policies_webhook.enable_failing_policies_webhook', label: 'Send failing policies to a webhook', input: 'checkbox' },
   {
     name: 'failing_policies_webhook.destination_url', label: 'Destination URL', input: 'text', required: true, placeholder: 'https://server.com/example', showIf: policiesOn,
   },
-  // TODO: offered from the policies list once data loads.
-  { name: 'failing_policies_webhook.policy_ids', label: 'Policies', input: 'multiselect', options: [], placeholder: 'Pick policies', required: true, showIf: policiesOn },
+  { name: 'failing_policies_webhook.policy_ids', label: 'Policies', input: 'multiselect', options: policies.map((p) => ({ value: p.id, label: p.name })), placeholder: 'Pick policies', required: true, showIf: policiesOn },
 ]
 
 // TODO: PATCH /api/latest/fleet/config with webhook_settings (send both webhooks each time, as Fleet does).
@@ -37,10 +37,11 @@ const saveWith = (prefix: string, enabled: (v: FormValues) => boolean) => async 
 }
 
 export default function WebhookSettings() {
+  const policies = usePolicies()
   return (
     <>
-      <GenericFormPage title="Host status alerts" fields={hostFields} initial={{ 'host_status_webhook.host_percentage': 1, 'host_status_webhook.days_count': 1 }} onSave={saveWith('host_status_webhook', hostsOn)} />
-      <GenericFormPage title="Failing policies" fields={policyFields} onSave={saveWith('failing_policies_webhook', policiesOn)} />
+      <ConfigForm title="Host status alerts" fields={hostFields} initial={{ 'host_status_webhook.host_percentage': 1, 'host_status_webhook.days_count': 1 }} onSave={saveWith('host_status_webhook', hostsOn)} />
+      <ConfigForm title="Failing policies" fields={policyFields(policies.data ?? [])} onSave={saveWith('failing_policies_webhook', policiesOn)} />
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 import { Button } from '../../components/Button'
-import GenericFormPage from '../../components/GenericFormPage'
+import ConfigForm from './ConfigForm'
 import type { FieldDef } from '../../utils/fields'
 import { notConnected, todo } from '../placeholder'
 
@@ -30,8 +30,8 @@ export default function MdmSettings() {
           Download CSR
         </Button>
       </div>
-      <GenericFormPage title="Apple MDM, step 2: upload Apple's certificate" fields={appleFields} onSave={notConnected} saveLabel="Upload" />
-      <GenericFormPage title="Windows MDM" fields={windowsFields} onSave={notConnected} />
+      <ConfigForm title="Apple MDM, step 2: upload Apple's certificate" fields={appleFields} onSave={notConnected} saveLabel="Upload" />
+      <ConfigForm title="Windows MDM" fields={windowsFields} onSave={notConnected} />
     </>
   )
 }

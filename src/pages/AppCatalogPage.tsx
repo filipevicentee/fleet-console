@@ -3,6 +3,8 @@ import { FileUp, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { useApps } from '../api/fleet'
+import { clientList } from '../utils/clientList'
 import { todo } from './placeholder'
 
 const route = getRouteApi('/app-catalog/')
@@ -46,8 +48,18 @@ export default function AppCatalogPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: load from our app catalog API.
-  const rows: CatalogApp[] = []
+  const apps = useApps()
+  const groupName = (id: number) => apps.data?.groups?.find((g) => g.id === id)?.name
+  const all: CatalogApp[] = (apps.data?.apps ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    platform: a.platform === 'windows' ? 'Windows' : 'macOS',
+    version: a.version || null,
+    size: a.has_file ? a.size : null,
+    groups: a.all_groups ? [] : a.group_ids.map(groupName).filter((n): n is string => !!n),
+    source: a.url && a.has_file ? 'link_file' : a.url ? 'link' : 'file',
+  }))
+  const { rows, total } = clientList(all, search, (a) => [a.name, ...a.groups])
 
   return (
     <ListPage
@@ -58,7 +70,9 @@ export default function AppCatalogPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={0}
+      total={total}
+      loading={apps.isPending}
+      error={apps.error}
       noun="apps"
       emptyHint="Apps you add to the catalog show here."
       rowActions={() => [

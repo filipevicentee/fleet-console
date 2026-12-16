@@ -1,17 +1,18 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { ExternalLink, Network, RefreshCw } from 'lucide-react'
+import { platformLabel, useGroupAssignments, useGroups, useHosts, usedBy, type Host } from '../api/fleet'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
-import { sampleDevices, type DeviceRow } from './device/sampleDevices'
 import { todo } from './placeholder'
 
 const route = getRouteApi('/devices/')
 
-type Device = DeviceRow
+type Device = Host & { group: string | null; used_by: string | null; platform_label: string }
 
 const columns: ColumnDef<Device>[] = [
   { key: 'display_name', label: 'Host Name', width: 'minmax(220px, 2fr)' },
+  { key: 'platform_label', label: 'Platform', width: '110px' },
   { key: 'group', label: 'Group', width: 'minmax(140px, 1fr)' },
   { key: 'used_by', label: 'User', width: 'minmax(220px, 1.6fr)' },
   {
@@ -33,9 +34,14 @@ export default function DevicesPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: load from Fleet's hosts API (page, perPage and q go to the request).
-  const q = search.q?.toLowerCase()
-  const rows = sampleDevices.filter((d) => !q || [d.display_name, d.used_by, d.group].some((t) => t?.toLowerCase().includes(q)))
+  const hosts = useHosts(search)
+  const groups = useGroups()
+  const assignments = useGroupAssignments()
+  const groupName = (hostId: number) => {
+    const id = assignments.data?.host_groups[String(hostId)]
+    return id ? (groups.data?.find((g) => g.id === id)?.name ?? null) : null
+  }
+  const rows: Device[] = (hosts.data?.hosts ?? []).map((h) => ({ ...h, group: groupName(h.id), used_by: usedBy(h.device_mapping), platform_label: platformLabel(h.platform) }))
   const openDevice = (d: Device) => navigate({ to: '/devices/$id', params: { id: String(d.id) } })
 
   return (
@@ -46,7 +52,9 @@ export default function DevicesPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={rows.length}
+      total={hosts.data?.count ?? 0}
+      loading={hosts.isPending}
+      error={hosts.error}
       onRowClick={openDevice}
       noun="devices"
       emptyHint="Devices show here once they enroll."

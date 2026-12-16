@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X } from 'lucide-react'
 import { LogoMark, LogoWordmark } from './Logo'
 import { useDarkMode } from '../utils/theme'
+import UserMenu from './UserMenu'
 
 const iconButton = '-m-1 rounded-md p-1 text-text-3 transition hover:bg-active/60 hover:text-text-1 cursor-pointer'
 
@@ -64,8 +65,7 @@ export default function TopBar({ collapsed, onToggleCollapsed, drawerOpen, onTog
           <button onClick={toggleDark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className={iconButton}>
             {dark ? <Sun className="size-5" strokeWidth={1.5} /> : <Moon className="size-5" strokeWidth={1.5} />}
           </button>
-          {/* Avatar placeholder until sign-in exists */}
-          <span aria-hidden className="block size-7 shrink-0 rounded-full bg-bg" />
+          <UserMenu />
         </div>
       </div>
     </header>

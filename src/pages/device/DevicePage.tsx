@@ -1,47 +1,50 @@
 import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
+import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
-  ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RefreshCw, RotateCcw, Trash2,
-} from 'lucide-react'
+  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostSoftware, useHostUsedBy,
+  useLockStatus, useScriptRuns, type HostDetails, type HostSoftware, type HostStatus, type ScriptRun,
+} from '../../api/fleet'
 import ActionMenu, { type MenuItem } from '../../components/ActionMenu'
 import Badge, { type BadgeColor } from '../../components/Badge'
 import BackCrumb from '../../components/BackCrumb'
 import { Button } from '../../components/Button'
 import Card from '../../components/Card'
 import DataList, { type ColumnDef } from '../../components/DataList'
-import { formatDate, formatDateTime, formatRelative } from '../../utils/format'
+import { formatBytes, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { PAGE_SIZES } from '../../utils/pagination'
 import { todo } from '../placeholder'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
-import { sampleDevice, type DeviceDetails, type DeviceStatus, type Run, type Software } from './sampleDevices'
 
 const route = getRouteApi('/devices/$id')
 
-const STATUS: Record<DeviceStatus, { label: string; color: BadgeColor }> = {
+const STATUS: Record<HostStatus, { label: string; color: BadgeColor }> = {
   online: { label: 'Online', color: 'green' },
   offline: { label: 'Offline', color: 'gray' },
   new: { label: 'New', color: 'blue' },
   missing: { label: 'Missing', color: 'red' },
 }
 
-// A lock or erase under way, shown next to the name. Pending ones can be withdrawn.
-type Marker = { label: string; color: BadgeColor; withdrawable: boolean }
+// Windows' own accounts, left out of Change password as in the fork.
+const SYSTEM_ACCOUNTS = new Set(['guest', 'defaultaccount', 'wdagutilityaccount', 'administrator'])
 
-function Details({ device }: { device: DeviceDetails }) {
+function Details({ host }: { host: HostDetails }) {
+  const mdm = host.mdm?.enrollment_status
   const items: [string, string][] = [
-    ['Platform', device.platform === 'darwin' ? 'macOS' : 'Windows'],
-    ['Operating system', device.os],
-    ['Model', device.model],
-    ['Serial number', device.serial],
-    ['Processor', device.processor],
-    ['Memory', `${device.memory_gb} GB`],
-    ['Disk space', `${device.disk_free_gb} GB free of ${device.disk_total_gb} GB`],
-    ['IP address', device.ip],
-    ['MDM', device.mdm === 'on' ? 'On' : 'Off'],
-    ['Agent', device.agent],
-    ['Enrolled', formatDate(device.enrolled_at)],
-    ['Original name', device.original_name],
+    ['Platform', platformLabel(host.platform)],
+    ['Operating system', host.os_version],
+    ['Model', host.hardware_model],
+    ['Serial number', host.hardware_serial],
+    ['Processor', host.cpu_brand],
+    ['Memory', host.memory ? formatBytes(host.memory) : ''],
+    ['Disk space', host.gigs_total_disk_space ? `${Math.round(host.gigs_disk_space_available)} GB free of ${Math.round(host.gigs_total_disk_space)} GB` : ''],
+    ['IP address', host.primary_ip],
+    ['MDM', mdm ?? 'Off'],
+    ['Agent', host.orbit_version ? `fleetd ${host.orbit_version}` : `osquery ${host.osquery_version}`],
+    ['Enrolled', host.last_enrolled_at ? formatDate(host.last_enrolled_at) : ''],
+    ['Original name', host.computer_name || host.hostname],
   ]
   return (
     <Card title="About">
@@ -49,7 +52,7 @@ function Details({ device }: { device: DeviceDetails }) {
         {items.map(([label, value]) => (
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-xs text-text-3">{label}</dt>
-            <dd className={`truncate text-sm ${label === 'MDM' && value === 'Off' ? 'text-destructive' : 'text-text-1'}`} title={value}>{value}</dd>
+            <dd className={`truncate text-sm ${label === 'MDM' && value === 'Off' ? 'text-destructive' : 'text-text-1'}`} title={value}>{value || '-'}</dd>
           </div>
         ))}
       </dl>
@@ -57,87 +60,127 @@ function Details({ device }: { device: DeviceDetails }) {
   )
 }
 
-function Policies({ device }: { device: DeviceDetails }) {
-  const failing = device.policies.filter((p) => p.result === 'fail').length
+function Policies({ host }: { host: HostDetails }) {
+  const policies = host.policies ?? []
+  const failing = policies.filter((p) => p.response === 'fail').length
   return (
     <Card title={failing ? `Policies · ${failing} failing` : 'Policies'} link={{ label: 'All policies', to: '/policies' }}>
-      <ul className="-mx-2 flex flex-col">
-        {device.policies.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition hover:bg-hover">
-            <span className="min-w-0 flex-1 truncate text-text-1">{p.name}</span>
-            {p.builtin && <Badge>Built-in</Badge>}
-            {p.result === 'pass' && <Badge color="green">Pass</Badge>}
-            {p.result === 'fail' && <Badge color="red">Fail</Badge>}
-            {p.result === null && <Badge>No answer</Badge>}
-          </li>
-        ))}
-      </ul>
+      {policies.length === 0 ? (
+        <span className="text-sm text-text-3">No policies apply to this device.</span>
+      ) : (
+        <ul className="-mx-2 flex flex-col">
+          {policies.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition hover:bg-hover">
+              <span className="min-w-0 flex-1 truncate text-text-1">{p.name}</span>
+              {p.response === 'pass' && <Badge color="green">Pass</Badge>}
+              {p.response === 'fail' && <Badge color="red">Fail</Badge>}
+              {!p.response && <Badge>No answer</Badge>}
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   )
 }
 
-const softwareColumns: ColumnDef<Software>[] = [
-  { key: 'name', label: 'Name', width: 'minmax(220px, 2fr)' },
+type SoftwareRow = HostSoftware & { version: string; type: string }
+const SOURCES: Record<string, string> = { programs: 'Program', apps: 'App', chrome_extensions: 'Browser extension', firefox_addons: 'Browser extension', vscode_extensions: 'VS Code extension', homebrew_packages: 'Homebrew', pkg_packages: 'Package' }
+const softwareColumns: ColumnDef<SoftwareRow>[] = [
+  { key: 'name', label: 'Name', width: 'minmax(220px, 2fr)', render: (s) => s.display_name || s.name, exportValue: (s) => s.display_name || s.name },
   { key: 'version', label: 'Version', width: 'minmax(120px, 1fr)' },
-  { key: 'source', label: 'Type', width: 'minmax(120px, 1fr)' },
+  { key: 'type', label: 'Type', width: 'minmax(120px, 1fr)' },
 ]
 
-function SoftwareCard({ device }: { device: DeviceDetails }) {
+function SoftwareCard({ hostId }: { hostId: number }) {
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
+  const software = useHostSoftware(hostId, page, per)
+  const rows: SoftwareRow[] = (software.data?.software ?? []).map((s) => ({
+    ...s,
+    version: (s.installed_versions ?? []).map((v) => v.version).join(', '),
+    type: SOURCES[s.source] ?? s.source,
+  }))
   return (
-    <Card title={`Software · ${device.software.length}`}>
+    <Card title={software.data ? `Software · ${software.data.count}` : 'Software'}>
       <DataList
-        rows={device.software.slice((page - 1) * per, page * per)}
+        rows={rows}
         columns={softwareColumns}
-        getId={(s) => s.name}
-        emptyTitle="No software reported"
-        pagination={{ page, perPage: per, total: device.software.length, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } }}
+        getId={(s) => s.id}
+        loading={software.isPending}
+        emptyTitle={software.error ? 'Could not load from Fleet' : 'No software reported'}
+        emptyDescription={software.error?.message}
+        pagination={{ page, perPage: per, total: software.data?.count ?? 0, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } }}
       />
     </Card>
   )
 }
 
-const runColumns: ColumnDef<Run>[] = [
+function runResult(r: ScriptRun) {
+  if (!r.finished_at) return 'Waiting for the device'
+  if (r.exit_code === null) return 'Canceled'
+  return r.exit_code === 0 ? 'Ran' : `Failed (exit code ${r.exit_code})`
+}
+function runStartedBy(r: ScriptRun) {
+  if (r.source === 'policy') return `Policy: ${r.policy_name ?? 'deleted policy'}`
+  if (r.source === 'user') return r.user_email ?? 'A user'
+  if (r.source === 'device') return r.user_email ? `${r.user_email}, at the device` : "The device's user"
+  return 'Fleet, as a follow-up'
+}
+const runColumns: ColumnDef<ScriptRun>[] = [
   { key: 'queued_at', label: 'When', width: '150px', format: 'relative' },
-  { key: 'script', label: 'Script', width: 'minmax(180px, 1.5fr)' },
-  { key: 'started_by', label: 'Started by', width: 'minmax(200px, 1.5fr)' },
-  { key: 'result', label: 'Result', width: 'minmax(140px, 1fr)', render: (r) => <span className={r.failed ? 'text-destructive' : ''}>{r.result}</span> },
+  { key: 'script_name', label: 'Script', width: 'minmax(180px, 1.5fr)' },
+  { key: 'started_by', label: 'Started by', width: 'minmax(200px, 1.5fr)', render: runStartedBy, exportValue: runStartedBy },
+  { key: 'result', label: 'Result', width: 'minmax(140px, 1fr)', render: (r) => <span className={r.exit_code && r.finished_at ? 'text-destructive' : ''}>{runResult(r)}</span>, exportValue: runResult },
 ]
 
-function Runs({ device }: { device: DeviceDetails }) {
+function Runs({ hostId }: { hostId: number }) {
+  const runs = useScriptRuns()
+  const rows = (runs.data ?? []).filter((r) => r.host_id === hostId)
   return (
     <Card title="Script runs" link={{ label: 'All runs', to: '/alerts', search: { tab: 'runs' } }}>
-      <DataList rows={device.runs} columns={runColumns} getId={(r) => r.id} emptyTitle="No scripts ran on this device" />
+      <DataList rows={rows} columns={runColumns} getId={(r) => r.id} loading={runs.isPending} emptyTitle={runs.error ? 'Could not load from Fleet' : 'No scripts ran on this device'} emptyDescription={runs.error?.message} />
     </Card>
   )
 }
 
-function UsedBy({ device, onEdit }: { device: DeviceDetails; onEdit: () => void }) {
+function UsedBy({ hostId, editable, onEdit }: { hostId: number; editable: boolean; onEdit: () => void }) {
+  const usedBy = useHostUsedBy(hostId)
   return (
-    <Card title="Used by" controls={<Button size="sm" variant="outlined" icon={<Pencil />} onClick={onEdit}>{device.used_by ? 'Edit' : 'Add'}</Button>}>
-      <span className={`truncate text-sm ${device.used_by ? 'text-text-1' : 'text-text-3'}`}>{device.used_by ?? 'No email yet'}</span>
+    <Card title="Used by" controls={editable && <Button size="sm" variant="outlined" icon={<Pencil />} onClick={onEdit}>{usedBy.data ? 'Edit' : 'Add'}</Button>}>
+      <span className={`truncate text-sm ${usedBy.data ? 'text-text-1' : 'text-text-3'}`}>{usedBy.isPending ? 'Loading…' : (usedBy.data ?? 'No email yet')}</span>
     </Card>
   )
 }
 
 export default function DevicePage() {
-  const { id } = route.useParams()
-  // TODO: GET /api/latest/fleet/hosts/{id} plus our display name, group, key and lock/erase state.
-  const device = sampleDevice(Number(id))
+  const { id: idParam } = route.useParams()
+  const id = Number(idParam)
+  const { data: me } = useMe()
+  const host = useHost(id)
+  const windows = !!host.data && isWindows(host.data.platform)
+  const lock = useLockStatus(id, windows)
+  const erase = useEraseStatus(id, windows)
+  const usedBy = useHostUsedBy(id)
+  const groups = useGroups()
+  const assignments = useGroupAssignments()
   const [dialog, setDialog] = useState<DialogKind | null>(null)
-  const [marker, setMarker] = useState<Marker | null>(null)
 
-  if (!device) {
+  if (host.isPending) return <div className="p-6 text-sm text-text-3">Loading…</div>
+  if (host.error || !host.data) {
     return (
       <div className="flex flex-col gap-2.5 p-6">
         <BackCrumb parent={{ label: 'Devices', to: '/devices' }} title="Not found" />
-        <h1 className="text-xl text-text-1">No such device</h1>
+        <h1 className="text-xl text-text-1">{host.error && 'status' in host.error && host.error.status === 404 ? 'No such device' : 'Could not load this device'}</h1>
+        {host.error && <p className="text-sm text-text-3">{host.error.message}</p>}
       </div>
     )
   }
 
-  const windows = device.platform === 'windows'
+  const device = host.data
+  const editable = canEdit(me)
+  const groupId = assignments.data?.host_groups[String(id)] ?? null
+  const groupName = groupId ? groups.data?.find((g) => g.id === groupId)?.name : null
+  const marker = markerOf(lock.data?.latest, erase.data?.latest)
   const open = (kind: DialogKind) => () => setDialog(kind)
   const actions: MenuItem[] = [
     { label: 'Change group', icon: Network, onSelect: open('group') },
@@ -147,22 +190,26 @@ export default function DevicePage() {
     ...(windows
       ? [
           { label: 'Change password', icon: KeyRound, onSelect: open('password') },
-          { label: 'Lock device', icon: Lock, destructive: true, onSelect: open('lock'), disabled: !device.recovery_key },
-          { label: 'Erase device', icon: Eraser, destructive: true, onSelect: open('erase') },
+          ...(isAdmin(me)
+            ? [
+                { label: 'Lock device', icon: Lock, destructive: true, onSelect: open('lock'), disabled: !lock.data?.can_lock },
+                { label: 'Erase device', icon: Eraser, destructive: true, onSelect: open('erase') },
+              ]
+            : []),
         ]
       : []),
     { label: 'Delete device', icon: Trash2, destructive: true, onSelect: open('delete') },
   ]
-
-  // TODO: each dialog calls its endpoint; until then the page only shows what would follow.
-  const onDone = (kind: DialogKind) => {
-    if (kind === 'lock') setMarker({ label: 'Lock pending', color: 'yellow', withdrawable: true })
-    if (kind === 'erase') setMarker({ label: 'Erase pending', color: 'red', withdrawable: true })
-    if (kind === 'withdraw') setMarker(null)
-    setDialog(null)
+  const status = STATUS[device.status] ?? STATUS.offline
+  const dialogDevice = {
+    display_name: device.display_name,
+    original_name: device.computer_name || device.hostname,
+    serial: device.hardware_serial,
+    platform: device.platform,
+    used_by: usedBy.data ?? null,
+    group_id: groupId,
+    accounts: (device.users ?? []).map((u) => u.username).filter((u) => !SYSTEM_ACCOUNTS.has(u.toLowerCase())),
   }
-
-  const status = STATUS[device.status]
 
   return (
     <div className="flex flex-col gap-4 p-6">
@@ -171,12 +218,14 @@ export default function DevicePage() {
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-xl text-text-1">{device.display_name}</h1>
-            <button type="button" aria-label="Edit display name" onClick={open('name')} className="flex size-7 cursor-pointer items-center justify-center rounded-md text-text-3 transition hover:bg-hover hover:text-text-1">
-              <Pencil className="size-4" strokeWidth={1.5} />
-            </button>
+            {editable && (
+              <button type="button" aria-label="Edit display name" onClick={open('name')} className="flex size-7 cursor-pointer items-center justify-center rounded-md text-text-3 transition hover:bg-hover hover:text-text-1">
+                <Pencil className="size-4" strokeWidth={1.5} />
+              </button>
+            )}
             <Badge color={status.color}>{status.label}</Badge>
             {marker &&
-              (marker.withdrawable ? (
+              (marker.withdrawable && editable ? (
                 <button type="button" title="Click to withdraw" onClick={open('withdraw')} className="cursor-pointer">
                   <Badge color={marker.color}>{marker.label}</Badge>
                 </button>
@@ -185,34 +234,37 @@ export default function DevicePage() {
               ))}
           </div>
           <div className="text-sm text-text-3">
-            {device.group ?? 'No group'} · last seen <span title={formatDateTime(device.seen_time)}>{formatRelative(device.seen_time)}</span>
+            {groupName ?? 'No group'} · last seen <span title={formatDateTime(device.seen_time)}>{formatRelative(device.seen_time)}</span>
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outlined" size="sm" icon={<RefreshCw />} onClick={todo}>
-            Refetch
-          </Button>
-          <ActionMenu items={actions} label="Actions" className="flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-sm text-white transition hover:bg-accent-hover">
-            Actions
-            <ChevronDown className="size-4" strokeWidth={1.5} />
-          </ActionMenu>
-        </div>
+        {editable && (
+          <div className="flex gap-2">
+            <Button variant="outlined" size="sm" icon={<RefreshCw />} onClick={todo}>
+              Refetch
+            </Button>
+            <ActionMenu items={actions} label="Actions" className="flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-sm text-white transition hover:bg-accent-hover">
+              Actions
+              <ChevronDown className="size-4" strokeWidth={1.5} />
+            </ActionMenu>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
-          <Details device={device} />
-          <Policies device={device} />
-          <SoftwareCard device={device} />
-          <Runs device={device} />
+          <Details host={device} />
+          <Policies host={device} />
+          <SoftwareCard hostId={id} />
+          <Runs hostId={id} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-          <UsedBy device={device} onEdit={open('used_by')} />
-          {windows && <RecoveryKeyCard device={device} onReplace={open('replace_key')} />}
+          <UsedBy hostId={id} editable={editable} onEdit={open('used_by')} />
+          {windows && <RecoveryKeyCard hostId={id} canReveal={editable} onReplace={open('replace_key')} />}
         </div>
       </div>
 
-      {dialog && <DeviceDialog key={dialog} kind={dialog} device={device} onClose={() => setDialog(null)} onDone={onDone} />}
+      {/* TODO: the dialogs' buttons are connected in the next round (they change the device). */}
+      {dialog && <DeviceDialog key={dialog} kind={dialog} device={dialogDevice} onClose={() => setDialog(null)} onDone={() => setDialog(null)} />}
     </div>
   )
 }

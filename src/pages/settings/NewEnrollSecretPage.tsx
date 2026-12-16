@@ -3,11 +3,12 @@ import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
 import type { FieldDef, FormValues } from '../../utils/fields'
 import { notConnected } from '../placeholder'
+import { useGroups } from '../../api/fleet'
+import { withOptions } from '../../utils/fieldOptions'
 import { check, randomSecret } from './checks'
 
 const fields: FieldDef[] = [
   { name: 'secret', label: 'Secret', input: 'text', required: true, help: 'At least 32 characters.' },
-  // TODO: offered from our groups API once data loads.
   { name: 'group', label: 'Puts devices in', input: 'select', options: [], placeholder: 'No group' },
 ]
 
@@ -19,9 +20,10 @@ async function save(v: FormValues) {
 
 export default function NewEnrollSecretPage() {
   const [secret] = useState(() => randomSecret())
+  const groups = useGroups()
   return (
     <NewItemPage parent={{ label: 'Enroll secrets', to: '/settings/enroll-secrets' }} title="New enroll secret">
-      <GenericFormPage fields={fields} initial={{ secret }} onSave={save} fallbackURL="/settings/enroll-secrets" />
+      <GenericFormPage fields={withOptions(fields, { group: (groups.data ?? []).map((g) => ({ value: g.id, label: g.name })) })} initial={{ secret }} onSave={save} fallbackURL="/settings/enroll-secrets" />
     </NewItemPage>
   )
 }

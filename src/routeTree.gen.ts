@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsRouteImport } from './routes/alerts'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppCatalogIndexRouteImport } from './routes/app-catalog.index'
 import { Route as AppCatalogNewRouteImport } from './routes/app-catalog.new'
 import { Route as DevicesIndexRouteImport } from './routes/devices.index'
@@ -37,6 +38,11 @@ const IndexRoute = IndexRouteImport.update({
 const AlertsRoute = AlertsRouteImport.update({
   id: '/alerts',
   path: '/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCatalogIndexRoute = AppCatalogIndexRouteImport.update({
@@ -130,6 +136,7 @@ const SettingsUsersNewRoute = SettingsUsersNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
+  '/login': typeof LoginRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/devices/$id': typeof DevicesIdRoute
   '/groups/new': typeof GroupsNewRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
+  '/login': typeof LoginRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/devices/$id': typeof DevicesIdRoute
   '/groups/new': typeof GroupsNewRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
+  '/login': typeof LoginRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/devices/$id': typeof DevicesIdRoute
   '/groups/new': typeof GroupsNewRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/alerts'
+    | '/login'
     | '/app-catalog/new'
     | '/devices/$id'
     | '/groups/new'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/alerts'
+    | '/login'
     | '/app-catalog/new'
     | '/devices/$id'
     | '/groups/new'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/alerts'
+    | '/login'
     | '/app-catalog/new'
     | '/devices/$id'
     | '/groups/new'
@@ -260,6 +272,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlertsRoute: typeof AlertsRoute
+  LoginRoute: typeof LoginRoute
   AppCatalogNewRoute: typeof AppCatalogNewRoute
   DevicesIdRoute: typeof DevicesIdRoute
   GroupsNewRoute: typeof GroupsNewRoute
@@ -293,6 +306,13 @@ declare module '@tanstack/react-router' {
       path: '/alerts'
       fullPath: '/alerts'
       preLoaderRoute: typeof AlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app-catalog/': {
@@ -420,6 +440,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlertsRoute: AlertsRoute,
+  LoginRoute: LoginRoute,
   AppCatalogNewRoute: AppCatalogNewRoute,
   DevicesIdRoute: DevicesIdRoute,
   GroupsNewRoute: GroupsNewRoute,

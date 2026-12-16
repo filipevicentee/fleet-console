@@ -4,17 +4,22 @@ import { Button } from '../components/Button'
 import { formatRelative } from '../utils/format'
 import Card from '../components/Card'
 import OnlineChart from './home/OnlineChart'
-import { appRequests, attention, banners, notSeen, security, stats, totalDevices } from './home/sampleData'
+import { platformLabel, useNotifications, usePolicies, usedBy } from '../api/fleet'
+import { sentence, TYPE_LABELS, type Notification } from './alerts/notificationTypes'
+import { useBanners, useNotSeen, useStats } from './home/homeData'
 import { todo } from './placeholder'
 
 const row = 'flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-hover'
 
+const empty = (text: string) => <p className="py-2 text-sm text-text-3">{text}</p>
+const failed = (e: Error) => <p className="py-2 text-sm text-destructive">Could not load from Fleet: {e.message}</p>
+
 function Banners() {
-  return banners.map((b) => (
+  return useBanners().map((b) => (
     <div key={b.id} role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950 dark:text-yellow-200">
       <TriangleAlert className="size-5 shrink-0" strokeWidth={1.5} />
       <span className="min-w-0 flex-1">{b.text}</span>
-      <Link to={b.link.to} className="rounded-lg border border-yellow-300 px-3 py-1 transition hover:bg-yellow-100 dark:border-yellow-800 dark:hover:bg-yellow-900">
+      <Link to={b.link.to} search={b.link.search} className="rounded-lg border border-yellow-300 px-3 py-1 transition hover:bg-yellow-100 dark:border-yellow-800 dark:hover:bg-yellow-900">
         {b.link.label}
       </Link>
     </div>
@@ -22,12 +27,20 @@ function Banners() {
 }
 
 function Stats() {
+  const s = useStats()
+  const stats = [
+    { id: 'devices', label: 'Devices', value: s.total, to: '/devices' },
+    { id: 'online', label: 'Online now', value: s.online, to: '/devices' },
+    { id: 'attention', label: 'Needs attention', value: s.attention, to: '/alerts', tone: 'warning' as const },
+    { id: 'failing', label: 'Failing policies', value: s.failingPolicies, to: '/policies', tone: 'warning' as const },
+    { id: 'requests', label: 'App requests', value: s.requests, to: '/alerts', search: { type: 'app_requested' as const } },
+  ]
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {stats.map((s) => (
         <Link key={s.id} to={s.to} search={'search' in s ? s.search : undefined} className="flex flex-col gap-1 rounded-2xl border border-border bg-bg p-4 transition hover:bg-hover">
           <span className="text-sm text-text-3">{s.label}</span>
-          <span className={`text-2xl ${'tone' in s && s.value > 0 ? 'text-accent' : 'text-text-1'}`}>{s.value}</span>
+          <span className={`text-2xl ${'tone' in s && (s.value ?? 0) > 0 ? 'text-accent' : 'text-text-1'}`}>{s.value ?? '–'}</span>
         </Link>
       ))}
     </div>
@@ -35,19 +48,22 @@ function Stats() {
 }
 
 function NeedsAttention() {
+  const q = useNotifications('attention')
+  const items = ((q.data?.notifications ?? []) as Notification[]).filter((n) => n.type !== 'app_requested').slice(0, 5)
   return (
     <Card title="Needs attention" link={{ label: 'View all', to: '/alerts' }} className="lg:col-span-7">
+      {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : items.length === 0 && empty('Nothing needs attention.')}
       <ul className="-mx-2 flex flex-col">
-        {attention.map((a) => (
+        {items.map((a) => (
           <li key={a.id} className={row}>
             <TriangleAlert className="size-4 shrink-0 text-accent" strokeWidth={1.5} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm text-text-1">
-                {a.type} <span className="text-text-3">· {a.device}</span>
+                {TYPE_LABELS[a.type] ?? a.type} <span className="text-text-3">· {a.host_name}</span>
               </div>
-              <div className="truncate text-xs text-text-3">{a.detail}</div>
+              <div className="truncate text-xs text-text-3">{a.detail || sentence(a)}</div>
             </div>
-            <span className="shrink-0 text-xs text-text-3">{formatRelative(a.at)}</span>
+            <span className="shrink-0 text-xs text-text-3">{formatRelative(a.created_at)}</span>
             <Button variant="outlined" size="sm" icon={<Check />} onClick={todo}>
               Done
             </Button>
@@ -59,21 +75,24 @@ function NeedsAttention() {
 }
 
 function AppRequests() {
+  const q = useNotifications('attention', 'app_requested')
+  const requests = (q.data?.notifications ?? []).slice(0, 3)
   return (
     <Card title="App requests" link={{ label: 'View all', to: '/alerts', search: { type: 'app_requested' } }} className="lg:col-span-5">
+      {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : requests.length === 0 && empty('No open requests.')}
       <ul className="flex flex-col gap-3">
-        {appRequests.map((r) => (
+        {requests.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-border p-3">
             <div className="flex items-baseline justify-between gap-3">
-              <a href={r.url} target="_blank" rel="noreferrer" className="truncate text-sm text-text-1 hover:underline">
-                {r.app}
-              </a>
-              <span className="shrink-0 text-xs text-text-3">{formatRelative(r.at)}</span>
+              <span className="truncate text-sm text-text-1">{r.subject || '(no name)'}</span>
+              <span className="shrink-0 text-xs text-text-3">{formatRelative(r.created_at)}</span>
             </div>
             <div className="truncate text-xs text-text-3">
-              {r.usedBy} · {r.device}
+              {r.actor || 'Someone'} · {r.host_name}
             </div>
-            <p className="line-clamp-2 text-sm text-text-2">{r.reason}</p>
+            {/* What a person typed at a device: text to read and copy, never a link to click. */}
+            {r.link && <div className="truncate text-xs text-text-3" title={r.link}>{r.link}</div>}
+            {r.detail && <p className="line-clamp-2 text-sm text-text-2">{r.detail}</p>}
             <div className="flex gap-2">
               <Button size="sm" icon={<Download />} onClick={todo}>
                 Install on this device
@@ -89,23 +108,31 @@ function AppRequests() {
   )
 }
 
+// Every policy with answers, the ones failing most first. Fleet counts them once an hour.
 function Security() {
+  const q = usePolicies()
+  const policies = (q.data ?? [])
+    .map((p) => ({ id: p.id, label: p.name, passing: p.passing_host_count, total: p.passing_host_count + p.failing_host_count }))
+    .filter((p) => p.total > 0)
+    .sort((a, b) => b.total - b.passing - (a.total - a.passing) || a.label.localeCompare(b.label))
+    .slice(0, 6)
   return (
     <Card title="Security at a glance" link={{ label: 'Policies', to: '/policies' }} className="lg:col-span-5">
+      {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : policies.length === 0 && empty('No policy has answers yet.')}
       <ul className="flex flex-col gap-4">
-        {security.map((s) => {
-          const failing = totalDevices - s.passing
+        {policies.map((s) => {
+          const failing = s.total - s.passing
           return (
             <li key={s.id} className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="text-text-1">{s.label}</span>
-                <span className="text-text-3">
-                  {s.passing} of {totalDevices}
+                <span className="truncate text-text-1">{s.label}</span>
+                <span className="shrink-0 text-text-3">
+                  {s.passing} of {s.total}
                   {failing > 0 && <span className="text-accent"> · {failing} failing</span>}
                 </span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-text-4" role="meter" aria-label={s.label} aria-valuemin={0} aria-valuemax={totalDevices} aria-valuenow={s.passing}>
-                <div className="h-full rounded-full bg-accent" style={{ width: `${(s.passing / totalDevices) * 100}%` }} />
+              <div className="h-2 overflow-hidden rounded-full bg-text-4" role="meter" aria-label={s.label} aria-valuemin={0} aria-valuemax={s.total} aria-valuenow={s.passing}>
+                <div className="h-full rounded-full bg-accent" style={{ width: `${(s.passing / s.total) * 100}%` }} />
               </div>
             </li>
           )
@@ -116,19 +143,24 @@ function Security() {
 }
 
 function NotSeen() {
+  const q = useNotSeen()
+  const devices = (q.data ?? []).slice(0, 5)
   return (
     <Card title="Not seen for 7+ days" link={{ label: 'Devices', to: '/devices' }} className="lg:col-span-7">
+      {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : devices.length === 0 && empty('Every device reported in the last 7 days.')}
       <ul className="-mx-2 flex flex-col">
-        {notSeen.map((d) => (
-          <li key={d.id} className={row}>
-            <Monitor className="size-4 shrink-0 text-text-3" strokeWidth={1.5} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm text-text-1">
-                {d.name} <span className="text-text-3">· {d.platform === 'darwin' ? 'macOS' : 'Windows'}</span>
+        {devices.map((d) => (
+          <li key={d.id}>
+            <Link to="/devices/$id" params={{ id: String(d.id) }} className={row}>
+              <Monitor className="size-4 shrink-0 text-text-3" strokeWidth={1.5} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm text-text-1">
+                  {d.display_name} <span className="text-text-3">· {platformLabel(d.platform)}</span>
+                </div>
+                <div className="truncate text-xs text-text-3">{usedBy(d.device_mapping) ?? 'No "Used by" email'}</div>
               </div>
-              <div className="truncate text-xs text-text-3">{d.usedBy ?? 'No "Used by" email'}</div>
-            </div>
-            <span className="shrink-0 text-xs text-text-3">{formatRelative(d.lastSeen)}</span>
+              <span className="shrink-0 text-xs text-text-3">{formatRelative(d.seen_time)}</span>
+            </Link>
           </li>
         ))}
       </ul>
@@ -158,7 +190,6 @@ function QuickActions() {
   )
 }
 
-// TODO: everything here is sample data (see home/sampleData.ts) until the page reads from Fleet.
 export default function HomePage() {
   return (
     <div className="flex flex-col gap-4 p-6">

@@ -3,6 +3,8 @@ import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { platformLabel, useAutomation, useGroupAssignments, useGroups, usePolicies } from '../api/fleet'
+import { clientList } from '../utils/clientList'
 import { todo } from './placeholder'
 
 const route = getRouteApi('/policies/')
@@ -46,8 +48,22 @@ export default function PoliciesPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: load from Fleet's policies API, with our groups and "On failure" settings.
-  const rows: Policy[] = []
+  const policies = usePolicies()
+  const groups = useGroups()
+  const assignments = useGroupAssignments()
+  const automation = useAutomation()
+  const groupNames = (id: number) =>
+    (assignments.data?.policy_groups[String(id)] ?? []).map((g) => groups.data?.find((x) => x.id === g)?.name).filter((n): n is string => !!n)
+  const all: Policy[] = (policies.data ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    platform: p.platform ? p.platform.split(',').map((x) => platformLabel(x.trim())) : ['All'],
+    groups: groupNames(p.id),
+    passing: p.passing_host_count,
+    failing: p.failing_host_count,
+    on_failure: automation.data?.policies[String(p.id)]?.action ?? 'check',
+  }))
+  const { rows, total } = clientList(all, search, (p) => [p.name, ...p.groups])
 
   return (
     <ListPage
@@ -58,7 +74,9 @@ export default function PoliciesPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={0}
+      total={total}
+      loading={policies.isPending}
+      error={policies.error}
       noun="policies"
       emptyHint="Policies you add show here."
       rowActions={() => [

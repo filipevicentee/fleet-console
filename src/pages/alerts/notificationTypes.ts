@@ -95,4 +95,6 @@ export function sentence(n: Notification): string {
     case 'app_requested': return `Someone at ${d} asked for ${app}`
     case 'app_install_failed': return `${app} could not be installed on ${d}`
   }
+  // A kind a newer server knows and this page does not yet.
+  return `${TYPE_LABELS[n.type] ?? n.type}: ${d}`
 }

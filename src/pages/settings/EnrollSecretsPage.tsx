@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { CirclePlus, Copy, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
 import DataList, { type ColumnDef } from '../../components/DataList'
 import NewItemPage from '../../components/NewItemPage'
+import { useEnrollSecrets, useGroups } from '../../api/fleet'
 import { todo } from '../placeholder'
 
 export type EnrollSecret = { secret: string; group: string | null; created_at: string }
@@ -32,8 +33,13 @@ const columns: ColumnDef<EnrollSecret>[] = [
 // Fleet keeps these in a dialog on the hosts page; the group link is our fork's.
 export default function EnrollSecretsPage() {
   const navigate = useNavigate()
-  // TODO: GET /api/latest/fleet/spec/enroll_secret, plus our group links.
-  const rows: EnrollSecret[] = []
+  const secrets = useEnrollSecrets()
+  const groups = useGroups()
+  const rows: EnrollSecret[] = (secrets.data ?? []).map((s) => ({
+    secret: s.secret,
+    group: s.group_id ? (groups.data?.find((g) => g.id === s.group_id)?.name ?? null) : null,
+    created_at: s.created_at,
+  }))
 
   return (
     <NewItemPage
@@ -54,8 +60,9 @@ export default function EnrollSecretsPage() {
         rows={rows}
         columns={columns}
         getId={(s) => s.secret}
-        emptyTitle="No enroll secrets"
-        emptyDescription="New devices cannot enroll until a secret is added."
+        loading={secrets.isPending}
+        emptyTitle={secrets.error ? 'Could not load from Fleet' : 'No enroll secrets'}
+        emptyDescription={secrets.error ? secrets.error.message : 'New devices cannot enroll until a secret is added.'}
         rowActions={() => [
           { label: 'Edit', icon: Pencil, onSelect: todo },
           { label: 'Delete', icon: Trash2, destructive: true, onSelect: todo },

@@ -1,4 +1,4 @@
-import GenericFormPage from '../../components/GenericFormPage'
+import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
 import { notConnected } from '../placeholder'
 import { check, urlProblem } from './checks'
@@ -29,5 +29,5 @@ async function save(v: FormValues) {
 }
 
 export default function SsoSettings() {
-  return <GenericFormPage fields={fields} onSave={save} />
+  return <ConfigForm fields={fields} onSave={save} />
 }

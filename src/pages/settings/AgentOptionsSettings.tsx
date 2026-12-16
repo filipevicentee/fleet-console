@@ -1,4 +1,4 @@
-import GenericFormPage from '../../components/GenericFormPage'
+import ConfigForm from './ConfigForm'
 import type { FieldDef } from '../../utils/fields'
 import { notConnected } from '../placeholder'
 
@@ -23,5 +23,5 @@ const fields: FieldDef[] = [
 
 // TODO: PATCH /api/latest/fleet/config with the whole agent_options object (parsed from the YAML).
 export default function AgentOptionsSettings() {
-  return <GenericFormPage fields={fields} onSave={notConnected} />
+  return <ConfigForm fields={fields} onSave={notConnected} />
 }

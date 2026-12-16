@@ -1,4 +1,4 @@
-import GenericFormPage from '../../components/GenericFormPage'
+import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
 import { notConnected } from '../placeholder'
 
@@ -32,5 +32,5 @@ const defaults: FormValues = {
 
 // TODO: PATCH /api/latest/fleet/config with smtp_settings. Fleet sends a test email on save.
 export default function SmtpSettings() {
-  return <GenericFormPage fields={fields} initial={defaults} onSave={notConnected} saveLabel="Save and send a test email" />
+  return <ConfigForm fields={fields} initial={defaults} onSave={notConnected} saveLabel="Save and send a test email" />
 }

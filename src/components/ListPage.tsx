@@ -24,6 +24,7 @@ type Props<T extends Row> = {
   rows: T[]
   total: number
   loading?: boolean
+  error?: unknown // shown in place of the rows
   getId?: (row: T) => RowId
   rowActions?: (row: T) => MenuItem[]
   bulkActions?: (selected: T[]) => MenuItem[]
@@ -35,7 +36,7 @@ type Props<T extends Row> = {
 }
 
 // A list page as in the Figma frames: title, filter/search/export controls, the table and pagination.
-export default function ListPage<T extends Row>({ title, parent, description, noExport, toolbar, selectable = true, add, exportName, search, setSearch, columns, rows, total, noun, emptyHint, ...list }: Props<T>) {
+export default function ListPage<T extends Row>({ title, parent, description, noExport, toolbar, selectable = true, add, exportName, search, setSearch, columns, rows, total, noun, emptyHint, error, ...list }: Props<T>) {
   const { page = 1, perPage = PAGE_SIZES[0], q = '' } = search
 
   return (
@@ -66,11 +67,11 @@ export default function ListPage<T extends Row>({ title, parent, description, no
 
       <DataList
         {...list}
-        rows={rows}
+        rows={error ? [] : rows}
         columns={columns}
         selectable={selectable}
-        emptyTitle={q ? `No ${noun} match` : `No ${noun} yet`}
-        emptyDescription={q ? `Nothing matches "${q}".` : emptyHint}
+        emptyTitle={error ? 'Could not load from Fleet' : q ? `No ${noun} match` : `No ${noun} yet`}
+        emptyDescription={error ? (error instanceof Error ? error.message : String(error)) : q ? `Nothing matches "${q}".` : emptyHint}
         pagination={{
           page,
           perPage,

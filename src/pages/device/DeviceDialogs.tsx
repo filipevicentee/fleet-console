@@ -4,16 +4,23 @@ import { Button } from '../../components/Button'
 import Checkbox from '../../components/Checkbox'
 import Dropdown from '../../components/Dropdown'
 import Modal, { ModalActions, ModalDescription, ModalTitle } from '../../components/Modal'
+import { useGroups, useScripts } from '../../api/fleet'
 import { inputClass } from '../../utils/fields'
-import type { DeviceDetails } from './sampleDevices'
+
+// What the dialogs need to know about the device.
+export type DialogDevice = {
+  display_name: string
+  original_name: string
+  serial: string
+  platform: string
+  used_by: string | null
+  group_id: number | null
+  accounts: string[]
+}
 
 export type DialogKind = 'name' | 'used_by' | 'group' | 'script' | 'restart' | 'shutdown' | 'password' | 'lock' | 'erase' | 'delete' | 'replace_key' | 'withdraw'
 
-type Props = { device: DeviceDetails; onClose: () => void; onDone: (kind: DialogKind) => void }
-
-// TODO: sample lists until the dialogs read Fleet's groups and saved scripts.
-const GROUPS = ['Lisbon Office', 'Faro Depot', 'Madrid Office', 'Porto Depot']
-const SCRIPTS = { windows: ['restart-print-spooler.ps1', 'clear-teams-cache.ps1'], darwin: ['flush-dns.sh'] }
+type Props = { device: DialogDevice; onClose: () => void; onDone: (kind: DialogKind) => void }
 
 function Frame({ title, danger, children, confirm, confirmDisabled, onConfirm, onClose }: {
   title: string
@@ -55,7 +62,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Confirmation by typing the device's name, for what cannot be undone.
-function TypeName({ device, value, onChange }: { device: DeviceDetails; value: string; onChange: (v: string) => void }) {
+function TypeName({ device, value, onChange }: { device: DialogDevice; value: string; onChange: (v: string) => void }) {
   return (
     <Field label={`Type ${device.display_name} to confirm`}>
       <input className={inputClass} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} />
@@ -70,6 +77,9 @@ export default function DeviceDialog({ kind, device, onClose, onDone }: Props & 
   const [signOut, setSignOut] = useState(false)
   const done = () => onDone(kind)
   const typed = text.trim() === device.display_name
+  const groups = useGroups()
+  const scripts = useScripts()
+  const ext = device.platform === 'windows' ? '.ps1' : '.sh'
 
   switch (kind) {
     case 'name':
@@ -94,8 +104,8 @@ export default function DeviceDialog({ kind, device, onClose, onDone }: Props & 
       return (
         <Frame title="Change group" confirm="Save" confirmDisabled={!choice} onConfirm={done} onClose={onClose}>
           <Dropdown
-            options={[{ value: '-', label: 'No group' }, ...GROUPS.map((g) => ({ value: g, label: g }))]}
-            value={choice || device.group || '-'}
+            options={[{ value: '-', label: 'No group' }, ...(groups.data ?? []).map((g) => ({ value: String(g.id), label: g.name }))]}
+            value={choice || (device.group_id ? String(device.group_id) : '-')}
             onChange={(v) => setChoice(String(v))}
           />
         </Frame>
@@ -103,7 +113,7 @@ export default function DeviceDialog({ kind, device, onClose, onDone }: Props & 
     case 'script':
       return (
         <Frame title="Run script" confirm="Run" confirmDisabled={!choice} onConfirm={done} onClose={onClose}>
-          <Dropdown options={SCRIPTS[device.platform].map((s) => ({ value: s, label: s }))} value={choice} onChange={(v) => setChoice(String(v))} placeholder="Pick a script" searchable />
+          <Dropdown options={(scripts.data ?? []).filter((s) => s.name.endsWith(ext)).map((s) => ({ value: String(s.id), label: s.name }))} value={choice} onChange={(v) => setChoice(String(v))} placeholder="Pick a script" searchable />
           <ModalDescription>It runs when the device is next online.</ModalDescription>
         </Frame>
       )

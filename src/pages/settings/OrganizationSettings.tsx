@@ -1,4 +1,4 @@
-import GenericFormPage from '../../components/GenericFormPage'
+import ConfigForm from './ConfigForm'
 import type { FieldDef, FormValues } from '../../utils/fields'
 import { notConnected } from '../placeholder'
 import { check, urlProblem } from './checks'
@@ -34,8 +34,8 @@ async function saveAddress(v: FormValues) {
 export default function OrganizationSettings() {
   return (
     <>
-      <GenericFormPage title="Organization info" fields={infoFields} onSave={saveInfo} />
-      <GenericFormPage title="Fleet web address" fields={addressFields} onSave={saveAddress} />
+      <ConfigForm title="Organization info" fields={infoFields} onSave={saveInfo} />
+      <ConfigForm title="Fleet web address" fields={addressFields} onSave={saveAddress} />
     </>
   )
 }

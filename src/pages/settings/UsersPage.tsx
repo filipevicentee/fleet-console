@@ -3,6 +3,8 @@ import { KeyRound, LogOut, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../../components/DataList'
 import ListPage from '../../components/ListPage'
 import type { ListSearch } from '../../utils/listSearch'
+import { useUsers } from '../../api/fleet'
+import { clientList } from '../../utils/clientList'
 import { todo } from '../placeholder'
 
 const route = getRouteApi('/settings/users/')
@@ -44,8 +46,13 @@ export default function UsersPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  // TODO: GET /api/latest/fleet/users and /invites (searched together by name or email).
-  const rows: FleetUser[] = []
+  const users = useUsers()
+  const role = (r: string | null) => (r === 'admin' || r === 'maintainer' ? r : 'observer') as FleetUser['global_role']
+  const all: FleetUser[] = [
+    ...(users.data?.users ?? []).map((u) => ({ id: u.id, name: u.name, email: u.api_only ? null : u.email, global_role: role(u.global_role), status: 'active' as const, api_only: u.api_only, sso_enabled: u.sso_enabled })),
+    ...(users.data?.invites ?? []).map((i) => ({ id: -i.id, name: i.name, email: i.email, global_role: role(i.global_role), status: 'invite_pending' as const, api_only: false, sso_enabled: i.sso_enabled })),
+  ]
+  const { rows, total } = clientList(all, search, (u) => [u.name, u.email])
 
   return (
     <ListPage
@@ -57,7 +64,9 @@ export default function UsersPage() {
       setSearch={setSearch}
       columns={columns}
       rows={rows}
-      total={0}
+      total={total}
+      loading={users.isPending}
+      error={users.error}
       noun="users"
       emptyHint="People and API-only users you add show here."
       rowActions={(u) => [

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import SegmentedControl from '../../components/SegmentedControl'
 import Card from '../../components/Card'
-import { onlineHistory, totalDevices } from './sampleData'
+import { useUptime } from '../../api/fleet'
 
 type Range = '24h' | '7d'
 const HEIGHT = 200
@@ -14,7 +14,15 @@ const tipFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'nume
 // Devices online per hour. One series, so no legend; hover shows the hour and the count.
 export default function OnlineChart({ className }: { className?: string }) {
   const [range, setRange] = useState<Range>('7d')
-  const data = useMemo(() => onlineHistory(range === '24h' ? 24 : 24 * 7), [range])
+  const hours = range === '24h' ? 24 : 24 * 7
+  const uptime = useUptime(hours / 24)
+  // "Now" is when Fleet answered, so the chart does not shift between renders.
+  const now = uptime.dataUpdatedAt
+  const data = useMemo(() => {
+    const from = now - hours * 60 * 60_000
+    return (uptime.data?.data ?? []).map((d) => ({ at: Date.parse(d.timestamp), online: d.value })).filter((d) => d.at >= from && d.at <= now)
+  }, [uptime.data, hours, now])
+  const totalDevices = Math.max(1, uptime.data?.total_hosts ?? 0, ...data.map((d) => d.online))
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [hover, setHover] = useState<number | null>(null)
@@ -46,7 +54,8 @@ export default function OnlineChart({ className }: { className?: string }) {
     setHover(Math.min(data.length - 1, Math.max(0, i)))
   }
 
-  const latest = data[data.length - 1]
+  const latest = data[data.length - 1] ?? { at: now, online: 0 }
+  const tooFew = data.length < 2
   const point = hover != null ? data[hover] : null
   const tipLeft = hover != null ? Math.min(Math.max(x(hover), 70), width - 70) : 0
 
@@ -61,6 +70,11 @@ export default function OnlineChart({ className }: { className?: string }) {
       }
     >
       <div ref={box} className="relative">
+        {tooFew && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center text-sm text-text-3">
+            {uptime.error ? <span className="text-destructive">Could not load from Fleet: {uptime.error.message}</span> : uptime.isPending ? 'Loading…' : 'No history yet. Fleet keeps it from the moment "Keep hourly devices online history" is on.'}
+          </div>
+        )}
         <svg
           width={width}
           height={HEIGHT}
@@ -76,21 +90,21 @@ export default function OnlineChart({ className }: { className?: string }) {
               <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-text-3 text-[11px]">{t}</text>
             </g>
           ))}
-          {xLabels.map(({ i, date }) => (
+          {!tooFew && xLabels.map(({ i, date }) => (
             <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor="middle" className="fill-text-3 text-[11px]">
               {range === '24h' ? hourFmt.format(date) : dayFmt.format(date)}
             </text>
           ))}
-          <path d={area} className="fill-accent/10" />
-          <path d={line} className="stroke-accent" fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          {point && hover != null && (
+          {!tooFew && <path d={area} className="fill-accent/10" />}
+          {!tooFew && <path d={line} className="stroke-accent" fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+          {!tooFew && point && hover != null && (
             <g pointerEvents="none">
               <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={y(0)} className="stroke-text-3" strokeWidth={1} strokeDasharray="3 3" />
               <circle cx={x(hover)} cy={y(point.online)} r={5} className="fill-accent stroke-bg" strokeWidth={2} />
             </g>
           )}
         </svg>
-        {point && (
+        {!tooFew && point && (
           <div
             className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-border bg-bg px-3 py-2 text-xs shadow-sm"
             style={{ left: tipLeft }}

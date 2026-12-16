@@ -1,5 +1,7 @@
 import GenericFormPage from '../components/GenericFormPage'
 import NewItemPage from '../components/NewItemPage'
+import { useGroups } from '../api/fleet'
+import { withOptions } from '../utils/fieldOptions'
 import { FormError, type FieldDef, type FormValues } from '../utils/fields'
 
 // The kind of installer, from the chosen file or else the link's ending ('' when not known yet).
@@ -7,9 +9,6 @@ function kindOf(v: FormValues) {
   const name = v.file instanceof File ? v.file.name : String(v.url ?? '').split(/[?#]/)[0]
   return name.match(/\.(msi|exe|msix|pkg)$/i)?.[1].toLowerCase() ?? ''
 }
-
-// TODO: offered from our groups API once data loads.
-const groupOptions: { value: number; label: string }[] = []
 
 // As in our fork's "Add app" dialog.
 const fields: FieldDef[] = [
@@ -33,7 +32,7 @@ const fields: FieldDef[] = [
     help: 'People lose the settings they had in the old version.',
   },
   { name: 'all_groups', label: 'Offer to all groups, and devices in no group', input: 'checkbox' },
-  { name: 'groups', label: 'Offered to', input: 'multiselect', options: groupOptions, placeholder: 'Pick groups', required: true, showIf: (v) => !v.all_groups },
+  { name: 'groups', label: 'Offered to', input: 'multiselect', options: [], placeholder: 'Pick groups', required: true, showIf: (v) => !v.all_groups },
   {
     name: 'allow_unsigned', label: 'Allow a file without a vendor signature', input: 'checkbox', showIf: (v) => v.file instanceof File,
   },
@@ -51,9 +50,10 @@ async function createApp(values: FormValues) {
 }
 
 export default function NewAppPage() {
+  const groups = useGroups()
   return (
     <NewItemPage parent={{ label: 'Apps', to: '/app-catalog' }} title="New app">
-      <GenericFormPage fields={fields} initial={{ all_groups: true }} onSave={createApp} fallbackURL="/app-catalog" />
+      <GenericFormPage fields={withOptions(fields, { groups: (groups.data ?? []).map((g) => ({ value: g.id, label: g.name })) })} initial={{ all_groups: true }} onSave={createApp} fallbackURL="/app-catalog" />
     </NewItemPage>
   )
 }
