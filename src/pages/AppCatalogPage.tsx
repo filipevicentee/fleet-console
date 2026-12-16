@@ -1,0 +1,72 @@
+import { getRouteApi } from '@tanstack/react-router'
+import { FileUp, Pencil, Trash2 } from 'lucide-react'
+import type { ColumnDef } from '../components/DataList'
+import ListPage from '../components/ListPage'
+import type { ListSearch } from '../utils/listSearch'
+import { todo } from './placeholder'
+
+const route = getRouteApi('/app-catalog/')
+
+export type CatalogApp = {
+  id: number
+  name: string
+  platform: 'macOS' | 'Windows'
+  version: string | null
+  size: number | null // bytes of the fallback file
+  groups: string[] // offered to; empty = every device
+  source: 'link' | 'link_file' | 'file'
+}
+
+const columns: ColumnDef<CatalogApp>[] = [
+  { key: 'name', label: 'App', width: 'minmax(220px, 2fr)' },
+  { key: 'platform', label: 'Platform', width: 'minmax(110px, 0.8fr)' },
+  { key: 'version', label: 'Version', width: 'minmax(110px, 0.8fr)' },
+  { key: 'size', label: 'Size', width: '100px', format: 'bytes' },
+  {
+    key: 'groups',
+    label: 'Offered To',
+    width: 'minmax(160px, 1.4fr)',
+    render: (a) => (a.groups.length ? a.groups.join(', ') : 'Every device'),
+    exportValue: (a) => (a.groups.length ? a.groups.join(', ') : 'Every device'),
+  },
+  {
+    key: 'source',
+    label: 'Installed From',
+    width: 'minmax(140px, 1fr)',
+    badge: {
+      link: { label: 'Link', color: 'blue' },
+      link_file: { label: 'Link, then file', color: 'blue' },
+      file: { label: 'File', color: 'gray' },
+    },
+  },
+]
+
+export default function AppCatalogPage() {
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+
+  // TODO: load from our app catalog API.
+  const rows: CatalogApp[] = []
+
+  return (
+    <ListPage
+      title="Apps"
+      add={{ label: 'Add App', onClick: () => navigate({ to: '/app-catalog/new' }) }}
+      exportName="apps.csv"
+      search={search}
+      setSearch={setSearch}
+      columns={columns}
+      rows={rows}
+      total={0}
+      noun="apps"
+      emptyHint="Apps you add to the catalog show here."
+      rowActions={() => [
+        { label: 'Edit', icon: Pencil, onSelect: todo },
+        { label: 'Replace file', icon: FileUp, onSelect: todo },
+        { label: 'Remove', icon: Trash2, destructive: true, onSelect: todo },
+      ]}
+      bulkActions={() => [{ label: 'Remove', icon: Trash2, destructive: true, onSelect: todo }]}
+    />
+  )
+}

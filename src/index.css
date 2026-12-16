@@ -1,111 +1,122 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import 'tailwindcss';
+@import '@fontsource-variable/geologica';
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+/* Telefon, one family: the element's font-weight picks the file. */
+@font-face {
+  font-family: 'Telefon';
+  src: url('./assets/fonts/Telefon-Light.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+@font-face {
+  font-family: 'Telefon';
+  src: url('./assets/fonts/Telefon-Normal.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
+@font-face {
+  font-family: 'Telefon';
+  src: url('./assets/fonts/Telefon-Medium.otf') format('opentype');
   font-weight: 500;
-  color: var(--text-h);
+  font-style: normal;
+  font-display: swap;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+@font-face {
+  font-family: 'Telefon';
+  src: url('./assets/fonts/Telefon-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Telefon';
+  src: url('./assets/fonts/Telefon-Black.otf') format('opentype');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette from the Figma file (Indie Fleet). Components use these names only. */
+@theme {
+  --font-sans: 'Geologica Variable', system-ui, sans-serif;
+  --font-brand: 'Telefon', 'Geologica Variable', system-ui, sans-serif;
+
+  --color-text-1: #222427;
+  --color-text-2: #313234;
+  --color-text-3: #a19a96;
+  --color-text-4: #f2f1f1;
+
+  --color-gradient: #fff1e6;
+  --color-accent: #ff5b00;
+  --color-accent-hover: #e65200;
+  --color-accent-2: #5440cc;
+  --color-accent-2-hover: #4938b2;
+  --color-dark: #272422;
+  --color-dark-hover: #1c1a18;
+
+  --color-active: #ffe0cf;
+  --color-hover: #fcfbfa;
+  --color-border: #f2f1f1;
+  --color-bg: #ffffff;
+
+  --color-destructive: #ff5c5f;
+  --color-destructive-hover: #e93639;
+  --color-destructive-pressed: #cb3537;
+
+  ---color-ic-yellow:        #FFE807;
+  --color-ic-gold:          #FFCF00;
+  --color-ic-amber:         #FFAD0B;
+  --color-ic-peach:         #FFE5D3;
+  /* Nature */
+  --color-ic-green-deep:    #008C60;
+  --color-ic-green-fresh:   #59D675;
+  /* Cool — night/dusk/dawn */
+  --color-ic-lilac:         #BFA3FF;
+  --color-ic-sky:           #AACCF7;
+  --color-ic-ice:           #D3F7FC;
+  --color-ic-bright-blue:   #91DEFF;
+}
+
+/* Dark theme: the design has no dark frames yet, so this reuses the palette's own dark shades. */
+.dark {
+  --color-text-1: #f2f1f1;
+  --color-text-2: #f2f1f1;
+  --color-text-4: #313234;
+
+  --color-gradient: #1c1a18;
+  --color-active: #3a2618;
+  --color-hover: #313234;
+  --color-border: #313234;
+  --color-bg: #272422;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-bg font-sans text-sm text-text-1 antialiased;
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+
+@keyframes spinner-fade {
+  0% {
+    opacity: 1;
   }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+  100% {
+    opacity: 0.15;
+  }
 }

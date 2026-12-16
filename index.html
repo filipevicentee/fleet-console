@@ -2,9 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>fleet-console</title>
+    <title>iNDiE Fleet</title>
+    <script>
+      if (localStorage.getItem('fleet-console:dark') === 'true') document.documentElement.classList.add('dark')
+    </script>
   </head>
   <body>
     <div id="root"></div>
