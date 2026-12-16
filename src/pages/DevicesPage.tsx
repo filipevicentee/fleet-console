@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalPresence } from '../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { ExternalLink, Network, Pencil, RefreshCw } from 'lucide-react'
 import { platformLabel, useGroupAssignments, useGroups, useHosts, usedBy, type Host } from '../api/fleet'
@@ -75,7 +76,7 @@ export default function DevicesPage() {
         { label: 'Refetch', icon: RefreshCw, onSelect: () => refetch(sel.map((d) => d.id)) },
       ]}
     />
-    {moving && <GroupPickerDialog hostIds={moving} onClose={() => setMoving(null)} />}
+    <ModalPresence>{moving && <GroupPickerDialog hostIds={moving} onClose={() => setMoving(null)} />}</ModalPresence>
     </>
   )
 }

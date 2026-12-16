@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalPresence } from '../../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { Eye } from 'lucide-react'
 import type { ColumnDef } from '../../components/DataList'
@@ -71,7 +72,7 @@ export default function RecoveryKeysPage() {
       onRowClick={setShowing}
       rowActions={(k) => [{ label: 'Show key', icon: Eye, onSelect: () => setShowing(k) }]}
     />
-    {showing && <ArchivedKeyDialog id={showing.id} device={showing.device} keyId={showing.key_id} onClose={() => setShowing(null)} />}
+    <ModalPresence>{showing && <ArchivedKeyDialog id={showing.id} device={showing.device} keyId={showing.key_id} onClose={() => setShowing(null)} />}</ModalPresence>
     </>
   )
 }

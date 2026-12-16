@@ -1,27 +1,58 @@
-import { useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { Button } from './Button'
 
-export default function Modal({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+// Matches the transition below (Tailwind's default 150ms), with a little to spare.
+const CLOSE_MS = 200
+const Closing = createContext(false)
+
+// Most dialogs are shown with `{x && <Dialog />}`: they arrive already open and leave at once, which gives a
+// transition nothing to animate. Wrapped in this, a dialog that goes away stays on screen while it fades out.
+export function ModalPresence({ children }: { children: ReactNode }) {
+  const [last, setLast] = useState<ReactNode>(children)
+  const [closing, setClosing] = useState(false)
+  if (children && children !== last) {
+    setLast(children)
+    setClosing(false)
+  } else if (!children && last && !closing) {
+    setClosing(true)
+  }
   useEffect(() => {
-    if (!open) return
+    if (!closing) return
+    const t = setTimeout(() => {
+      setLast(null)
+      setClosing(false)
+    }, CLOSE_MS)
+    return () => clearTimeout(t)
+  }, [closing])
+  return <Closing.Provider value={closing}>{last}</Closing.Provider>
+}
+
+export default function Modal({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const closing = useContext(Closing)
+  const shown = open && !closing
+  useEffect(() => {
+    if (!shown) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [shown, onClose])
 
+  // `starting:` is where a dialog that arrives already open animates from.
   return (
     <div
-      className={`fixed inset-0 z-100 flex items-center justify-center p-4 transition-[visibility] ${open ? 'visible' : 'pointer-events-none invisible'}`}
+      className={`fixed inset-0 z-100 flex items-center justify-center p-4 transition-[visibility] ${shown ? 'visible' : 'pointer-events-none invisible'}`}
       role="dialog"
       aria-modal="true"
-      aria-hidden={!open}
+      aria-hidden={!shown}
     >
       <div
-        className={`absolute inset-0 bg-black/40 transition-[opacity,backdrop-filter] dark:bg-black/80 ${open ? 'opacity-100 backdrop-blur-sm' : 'opacity-0 backdrop-blur-none'}`}
+        className={`absolute inset-0 bg-black/40 transition-[opacity,backdrop-filter] dark:bg-black/80 ${shown ? 'opacity-100 backdrop-blur-sm starting:opacity-0 starting:backdrop-blur-none' : 'opacity-0 backdrop-blur-none'}`}
         onClick={onClose}
       />
-      <div className={`relative w-full max-w-md origin-center rounded-2xl border border-border bg-bg p-6 shadow-md transition-[opacity,scale] ${open ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}>
+      <div
+        className={`relative w-full max-w-md origin-center rounded-2xl border border-border bg-bg p-6 shadow-md transition-[opacity,scale] ${shown ? 'scale-100 opacity-100 starting:scale-95 starting:opacity-0' : 'scale-95 opacity-0'}`}
+      >
         {children}
       </div>
     </div>

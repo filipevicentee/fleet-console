@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalPresence } from '../../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { Check, Download, ExternalLink } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
@@ -223,7 +224,7 @@ export default function AlertsPage() {
           : undefined
       }
     />
-    {installFor && <InstallOnDeviceDialog hostId={installFor.host_id} hostName={installFor.host_name} platform={installFor.host_platform} requested={installFor.subject} onClose={() => setInstallFor(null)} />}
+    <ModalPresence>{installFor && <InstallOnDeviceDialog hostId={installFor.host_id} hostName={installFor.host_name} platform={installFor.host_platform} requested={installFor.subject} onClose={() => setInstallFor(null)} />}</ModalPresence>
     </>
   )
 }

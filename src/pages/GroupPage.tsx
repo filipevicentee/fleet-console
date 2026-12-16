@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalPresence } from '../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { canEdit, useMe } from '../api/auth'
@@ -109,7 +110,7 @@ export default function GroupPage() {
           pagination={hosts.length > PAGE_SIZES[0] ? { page, perPage: per, total: hosts.length, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } } : undefined}
         />
       </Card>
-      {adding && <AddDevicesDialog groupId={g.id} groupName={g.name} onClose={() => setAdding(false)} />}
+      <ModalPresence>{adding && <AddDevicesDialog groupId={g.id} groupName={g.name} onClose={() => setAdding(false)} />}</ModalPresence>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { CircleAlert, CircleCheck, Copy, X } from 'lucide-react'
 import { Button } from './Button'
-import Modal, { ConfirmDialog, ModalActions, ModalDescription, ModalTitle } from './Modal'
+import Modal, { ConfirmDialog, ModalActions, ModalDescription, ModalPresence, ModalTitle } from './Modal'
 import {
   currentConfirm, currentSecret, currentToasts, runAction, setPending, setToasts, showSecret, subscribeConfirm, subscribeSecret, subscribeToasts, toast,
 } from '../utils/feedback'
@@ -26,10 +26,12 @@ export function FeedbackHost() {
           </div>
         ))}
       </div>
+      <ModalPresence>
+      {confirm && (
       <ConfirmDialog
-        open={!!confirm}
-        title={confirm?.title ?? ''}
-        description={confirm?.description ?? ''}
+        open
+        title={confirm.title}
+        description={confirm.description}
         confirmLabel={confirm?.confirmLabel}
         loading={busy}
         onClose={() => !busy && setPending(null)}
@@ -41,17 +43,23 @@ export function FeedbackHost() {
           setPending(null)
         }}
       />
-      <Modal open={!!secret} onClose={() => showSecret(null)}>
+      )}
+      </ModalPresence>
+      <ModalPresence>
+      {secret && (
+      <Modal open onClose={() => showSecret(null)}>
         <div className="flex flex-col gap-3">
-          <ModalTitle>{secret?.title}</ModalTitle>
-          <ModalDescription>{secret?.note}</ModalDescription>
-          <code className="rounded-lg border border-border bg-hover p-3 font-mono text-[13px] break-all text-text-1 select-all">{secret?.text}</code>
+          <ModalTitle>{secret.title}</ModalTitle>
+          <ModalDescription>{secret.note}</ModalDescription>
+          <code className="rounded-lg border border-border bg-hover p-3 font-mono text-[13px] break-all text-text-1 select-all">{secret.text}</code>
         </div>
         <ModalActions>
-          <Button variant="outlined" size="sm" icon={<Copy />} onClick={() => secret && navigator.clipboard.writeText(secret.text).then(() => toast('Copied.'))}>Copy</Button>
+          <Button variant="outlined" size="sm" icon={<Copy />} onClick={() => navigator.clipboard.writeText(secret.text).then(() => toast('Copied.'))}>Copy</Button>
           <Button size="sm" onClick={() => showSecret(null)}>Done</Button>
         </ModalActions>
       </Modal>
+      )}
+      </ModalPresence>
     </>
   )
 }

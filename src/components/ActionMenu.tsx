@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, type LucideIcon } from 'lucide-react'
 
@@ -11,6 +11,10 @@ export type MenuItem = {
   checked?: boolean
 }
 
+const CLOSE_MS = 150
+// The menu grows out of the corner next to the button (written out whole, so Tailwind generates them).
+const ORIGIN: Record<string, string> = { 'down-right': 'origin-top-right', 'down-left': 'origin-top-left', 'up-right': 'origin-bottom-right', 'up-left': 'origin-bottom-left' }
+
 // A button with a menu. The menu is drawn in a portal with fixed positioning, so it is never
 // clipped by a scrolling table or a rounded container around the button.
 export default function ActionMenu({ items, label, heading, disabled = false, align = 'right', className, children }: {
@@ -22,10 +26,24 @@ export default function ActionMenu({ items, label, heading, disabled = false, al
   className: string
   children: ReactNode
 }) {
+  // `open`: the menu is on the page; `shown`: it is (or is animating to) visible. Closing fades it out first.
   const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState(false)
   const [style, setStyle] = useState<CSSProperties>({})
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const closeTimer = useRef<number | undefined>(undefined)
+
+  const close = useCallback(() => {
+    setShown(false)
+    window.clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => setOpen(false), CLOSE_MS)
+  }, [])
+  const openMenu = () => {
+    window.clearTimeout(closeTimer.current)
+    setOpen(true)
+  }
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 
   useLayoutEffect(() => {
     if (!open || !buttonRef.current || !menuRef.current) return
@@ -37,11 +55,13 @@ export default function ActionMenu({ items, label, heading, disabled = false, al
       ...(align === 'right' ? { right: window.innerWidth - r.right } : { left: r.left }),
     })
     menuRef.current.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    // One frame at the closed look, so the browser has something to animate from.
+    const frame = requestAnimationFrame(() => setShown(true))
+    return () => cancelAnimationFrame(frame)
   }, [open, align])
 
   useEffect(() => {
     if (!open) return
-    const close = () => setOpen(false)
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node
       if (!menuRef.current?.contains(t) && !buttonRef.current?.contains(t)) close()
@@ -62,7 +82,7 @@ export default function ActionMenu({ items, label, heading, disabled = false, al
       window.removeEventListener('resize', close)
       window.removeEventListener('scroll', close, true)
     }
-  }, [open])
+  }, [open, close])
 
   return (
     <>
@@ -72,11 +92,12 @@ export default function ActionMenu({ items, label, heading, disabled = false, al
         aria-label={label}
         title={label}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={shown}
         disabled={disabled}
         onClick={(e) => {
           e.stopPropagation()
-          setOpen((o) => !o)
+          if (open && shown) close()
+          else openMenu()
         }}
         className={className}
       >
@@ -91,7 +112,7 @@ export default function ActionMenu({ items, label, heading, disabled = false, al
             aria-label={label}
             style={{ position: 'fixed', ...style }}
             onClick={(e) => e.stopPropagation()}
-            className={`z-100 flex w-52 flex-col gap-0.5 rounded-lg border border-border bg-bg p-1 text-text-1 shadow-md ${style.top === undefined && style.bottom === undefined ? 'invisible' : ''}`}
+            className={`z-100 flex w-52 flex-col gap-0.5 rounded-lg border border-border bg-bg p-1 text-text-1 shadow-md transition-[opacity,scale] duration-150 ease-out ${ORIGIN[`${style.top === undefined ? 'up' : 'down'}-${align}`]} ${shown ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'} ${style.top === undefined && style.bottom === undefined ? 'invisible' : ''}`}
           >
             {heading && <div className="px-2 py-1.5 text-xs text-text-3">{heading}</div>}
             {items.map((item) => (
@@ -101,7 +122,7 @@ export default function ActionMenu({ items, label, heading, disabled = false, al
                 role="menuitem"
                 disabled={item.disabled}
                 onClick={() => {
-                  setOpen(false)
+                  close()
                   item.onSelect()
                 }}
                 className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition focus-visible:bg-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${item.destructive ? 'text-destructive hover:bg-hover' : 'hover:bg-hover'}`}

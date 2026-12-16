@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { ModalPresence } from '../../components/Modal'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { Check, Download } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
@@ -117,7 +118,7 @@ export default function NotificationPage() {
       />
       <Facts items={facts} />
       {n.host_id > 0 && <RelatedRuns n={n} />}
-      {installing && <InstallOnDeviceDialog hostId={n.host_id} hostName={n.host_name} platform={n.host_platform} requested={n.subject} onClose={() => setInstalling(false)} />}
+      <ModalPresence>{installing && <InstallOnDeviceDialog hostId={n.host_id} hostName={n.host_name} platform={n.host_platform} requested={n.subject} onClose={() => setInstalling(false)} />}</ModalPresence>
     </div>
   )
 }

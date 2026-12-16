@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalPresence } from '../components/Modal'
 import { Link } from '@tanstack/react-router'
 import { AppWindow, Check, CirclePlus, Download, FileCode, Monitor, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { Button } from '../components/Button'
@@ -121,7 +122,7 @@ function AppRequests() {
           </li>
         ))}
       </ul>
-      {installFor && <InstallOnDeviceDialog hostId={installFor.host_id} hostName={installFor.host_name} platform={installFor.host_platform} requested={installFor.subject} onClose={() => setInstallFor(null)} />}
+      <ModalPresence>{installFor && <InstallOnDeviceDialog hostId={installFor.host_id} hostName={installFor.host_name} platform={installFor.host_platform} requested={installFor.subject} onClose={() => setInstallFor(null)} />}</ModalPresence>
     </Card>
   )
 }

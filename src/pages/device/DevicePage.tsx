@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalPresence } from '../../components/Modal'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
@@ -291,6 +292,7 @@ export default function DevicePage() {
         </div>
       </div>
 
+      <ModalPresence>
       {dialog && (
         <DeviceDialog
           key={dialog}
@@ -300,6 +302,7 @@ export default function DevicePage() {
           onDone={(kind) => (kind === 'delete' ? navigate({ to: '/devices' }) : setDialog(null))}
         />
       )}
+      </ModalPresence>
     </div>
   )
 }
