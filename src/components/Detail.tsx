@@ -1,3 +1,5 @@
+import NotFound from './NotFound'
+import PageLoading from './PageLoading'
 import type { ReactNode } from 'react'
 import BackCrumb, { type Crumb } from './BackCrumb'
 import Card from './Card'
@@ -29,14 +31,12 @@ export function DetailHeader({ crumb, title, badges, subtitle, actions }: {
 
 // Loading, or why the item could not be shown, under the same breadcrumb.
 export function DetailState({ crumb, query, noun }: { crumb: Crumb | Crumb[]; query: { isPending: boolean; error: Error | null }; noun: string }) {
-  if (query.isPending) return <div className="p-6 text-sm text-text-3">Loading…</div>
-  const notFound = !!query.error && 'status' in query.error && query.error.status === 404
-  return (
-    <div className="flex flex-col gap-2.5 p-6">
-      <BackCrumb parent={crumb} title="Not found" />
-      <h1 className="text-xl text-text-1">{notFound || !query.error ? `No such ${noun}` : `Could not load this ${noun}`}</h1>
-      {query.error && !notFound && <p className="text-sm text-text-3">{query.error.message}</p>}
-    </div>
+  if (query.isPending) return <PageLoading />
+  const notFound = !query.error || ('status' in query.error && query.error.status === 404)
+  return notFound ? (
+    <NotFound crumb={crumb} title={`No such ${noun}`} description={`It may have been deleted, or the address is wrong.`} />
+  ) : (
+    <NotFound crumb={crumb} failed title={`Could not load this ${noun}`} description={query.error?.message} />
   )
 }
 

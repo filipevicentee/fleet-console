@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { CirclePlus } from 'lucide-react'
 import type { MenuItem } from './ActionMenu'
+import { Button } from './Button'
 import DataList, { type ColumnDef, type Row, type RowId } from './DataList'
 import BackCrumb, { type ParentPath } from './BackCrumb'
 import ListControls from './ListControls'
@@ -17,6 +18,7 @@ type Props<T extends Row> = {
   selectable?: boolean // checkbox column; default on
   // Orange "Add ..." button at the end of the controls.
   add?: { label: string; onClick: () => void }
+  link?: { label: string; icon: ReactNode; onClick: () => void } // a second, outlined button before "add"
   exportName: string
   search: ListSearch
   setSearch: (patch: ListSearch) => void
@@ -36,7 +38,7 @@ type Props<T extends Row> = {
 }
 
 // A list page as in the Figma frames: title, filter/search/export controls, the table and pagination.
-export default function ListPage<T extends Row>({ title, parent, description, noExport, toolbar, selectable = true, add, exportName, search, setSearch, columns, rows, total, noun, emptyHint, error, ...list }: Props<T>) {
+export default function ListPage<T extends Row>({ title, parent, description, noExport, toolbar, selectable = true, add, link, exportName, search, setSearch, columns, rows, total, noun, emptyHint, error, ...list }: Props<T>) {
   const { page = 1, perPage = PAGE_SIZES[0], q = '' } = search
 
   return (
@@ -49,7 +51,14 @@ export default function ListPage<T extends Row>({ title, parent, description, no
           onSearchChange={(next) => setSearch({ q: next || undefined, page: undefined })}
           onExport={noExport ? undefined : () => exportColumns(exportName, columns, rows)}
           actions={
-            add && (
+            (add || link) && (
+              <>
+              {link && (
+                <Button variant="outlined" size="sm" icon={link.icon} onClick={link.onClick}>
+                  {link.label}
+                </Button>
+              )}
+              {add && (
               <button
                 type="button"
                 onClick={add.onClick}
@@ -58,6 +67,8 @@ export default function ListPage<T extends Row>({ title, parent, description, no
                 <CirclePlus className="size-4" strokeWidth={1.5} />
                 {add.label}
               </button>
+              )}
+              </>
             )
           }
         />

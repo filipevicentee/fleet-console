@@ -1,5 +1,13 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geologica';
+
+/* Figtree: one variable file holds every weight from 300 to 900. */
+@font-face {
+  font-family: 'Figtree';
+  src: url('./assets/fonts/Figtree-Variable.ttf') format('truetype');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 /* Telefon, one family: the element's font-weight picks the file. */
 @font-face {
@@ -46,8 +54,8 @@
 
 /* Palette from the Figma file (Indie Fleet). Components use these names only. */
 @theme {
-  --font-sans: 'Geologica Variable', system-ui, sans-serif;
-  --font-brand: 'Telefon', 'Geologica Variable', system-ui, sans-serif;
+  --font-sans: 'Figtree', system-ui, sans-serif;
+  --font-brand: 'Telefon', 'Figtree', system-ui, sans-serif;
 
   --color-text-1: #222427;
   --color-text-2: #313234;

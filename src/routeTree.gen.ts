@@ -19,6 +19,7 @@ import { Route as DevicesIndexRouteImport } from './routes/devices.index'
 import { Route as GroupsIndexRouteImport } from './routes/groups.index'
 import { Route as GroupsNewRouteImport } from './routes/groups.new'
 import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
+import { Route as PoliciesBuiltInRouteImport } from './routes/policies.built-in'
 import { Route as PoliciesNewRouteImport } from './routes/policies.new'
 import { Route as ScriptRunsExecutionIdRouteImport } from './routes/script-runs.$executionId'
 import { Route as ScriptsIndexRouteImport } from './routes/scripts.index'
@@ -26,6 +27,7 @@ import { Route as ScriptsNewRouteImport } from './routes/scripts.new'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsSectionRouteImport } from './routes/settings.$section'
 import { Route as SettingsRecoveryKeysRouteImport } from './routes/settings.recovery-keys'
+import { Route as SoftwareIndexRouteImport } from './routes/software.index'
 import { Route as AppCatalogIdIndexRouteImport } from './routes/app-catalog.$id.index'
 import { Route as AppCatalogIdEditRouteImport } from './routes/app-catalog.$id.edit'
 import { Route as DevicesIdIndexRouteImport } from './routes/devices.$id.index'
@@ -40,6 +42,9 @@ import { Route as SettingsEnrollSecretsIndexRouteImport } from './routes/setting
 import { Route as SettingsEnrollSecretsNewRouteImport } from './routes/settings.enroll-secrets.new'
 import { Route as SettingsUsersIndexRouteImport } from './routes/settings.users.index'
 import { Route as SettingsUsersNewRouteImport } from './routes/settings.users.new'
+import { Route as SoftwareOsIdRouteImport } from './routes/software.os.$id'
+import { Route as SoftwareTitlesIdRouteImport } from './routes/software.titles.$id'
+import { Route as SoftwareVulnerabilitiesCveRouteImport } from './routes/software.vulnerabilities.$cve'
 import { Route as SettingsEnrollSecretsIdEditRouteImport } from './routes/settings.enroll-secrets.$id.edit'
 import { Route as SettingsUsersIdIndexRouteImport } from './routes/settings.users.$id.index'
 import { Route as SettingsUsersIdEditRouteImport } from './routes/settings.users.$id.edit'
@@ -94,6 +99,11 @@ const PoliciesIndexRoute = PoliciesIndexRouteImport.update({
   path: '/policies/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PoliciesBuiltInRoute = PoliciesBuiltInRouteImport.update({
+  id: '/policies/built-in',
+  path: '/policies/built-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PoliciesNewRoute = PoliciesNewRouteImport.update({
   id: '/policies/new',
   path: '/policies/new',
@@ -127,6 +137,11 @@ const SettingsSectionRoute = SettingsSectionRouteImport.update({
 const SettingsRecoveryKeysRoute = SettingsRecoveryKeysRouteImport.update({
   id: '/settings/recovery-keys',
   path: '/settings/recovery-keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoftwareIndexRoute = SoftwareIndexRouteImport.update({
+  id: '/software/',
+  path: '/software/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCatalogIdIndexRoute = AppCatalogIdIndexRouteImport.update({
@@ -201,6 +216,22 @@ const SettingsUsersNewRoute = SettingsUsersNewRouteImport.update({
   path: '/settings/users/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SoftwareOsIdRoute = SoftwareOsIdRouteImport.update({
+  id: '/software/os/$id',
+  path: '/software/os/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoftwareTitlesIdRoute = SoftwareTitlesIdRouteImport.update({
+  id: '/software/titles/$id',
+  path: '/software/titles/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoftwareVulnerabilitiesCveRoute =
+  SoftwareVulnerabilitiesCveRouteImport.update({
+    id: '/software/vulnerabilities/$cve',
+    path: '/software/vulnerabilities/$cve',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SettingsEnrollSecretsIdEditRoute =
   SettingsEnrollSecretsIdEditRouteImport.update({
     id: '/settings/enroll-secrets/$id/edit',
@@ -224,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/groups/new': typeof GroupsNewRoute
+  '/policies/built-in': typeof PoliciesBuiltInRoute
   '/policies/new': typeof PoliciesNewRoute
   '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
@@ -236,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/policies/': typeof PoliciesIndexRoute
   '/scripts/': typeof ScriptsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/software/': typeof SoftwareIndexRoute
   '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
@@ -243,6 +276,9 @@ export interface FileRoutesByFullPath {
   '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
+  '/software/os/$id': typeof SoftwareOsIdRoute
+  '/software/titles/$id': typeof SoftwareTitlesIdRoute
+  '/software/vulnerabilities/$cve': typeof SoftwareVulnerabilitiesCveRoute
   '/app-catalog/$id/': typeof AppCatalogIdIndexRoute
   '/devices/$id/': typeof DevicesIdIndexRoute
   '/groups/$id/': typeof GroupsIdIndexRoute
@@ -260,6 +296,7 @@ export interface FileRoutesByTo {
   '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/groups/new': typeof GroupsNewRoute
+  '/policies/built-in': typeof PoliciesBuiltInRoute
   '/policies/new': typeof PoliciesNewRoute
   '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
@@ -272,6 +309,7 @@ export interface FileRoutesByTo {
   '/policies': typeof PoliciesIndexRoute
   '/scripts': typeof ScriptsIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/software': typeof SoftwareIndexRoute
   '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
@@ -279,6 +317,9 @@ export interface FileRoutesByTo {
   '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
+  '/software/os/$id': typeof SoftwareOsIdRoute
+  '/software/titles/$id': typeof SoftwareTitlesIdRoute
+  '/software/vulnerabilities/$cve': typeof SoftwareVulnerabilitiesCveRoute
   '/app-catalog/$id': typeof AppCatalogIdIndexRoute
   '/devices/$id': typeof DevicesIdIndexRoute
   '/groups/$id': typeof GroupsIdIndexRoute
@@ -297,6 +338,7 @@ export interface FileRoutesById {
   '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/groups/new': typeof GroupsNewRoute
+  '/policies/built-in': typeof PoliciesBuiltInRoute
   '/policies/new': typeof PoliciesNewRoute
   '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
@@ -309,6 +351,7 @@ export interface FileRoutesById {
   '/policies/': typeof PoliciesIndexRoute
   '/scripts/': typeof ScriptsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/software/': typeof SoftwareIndexRoute
   '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
@@ -316,6 +359,9 @@ export interface FileRoutesById {
   '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
+  '/software/os/$id': typeof SoftwareOsIdRoute
+  '/software/titles/$id': typeof SoftwareTitlesIdRoute
+  '/software/vulnerabilities/$cve': typeof SoftwareVulnerabilitiesCveRoute
   '/app-catalog/$id/': typeof AppCatalogIdIndexRoute
   '/devices/$id/': typeof DevicesIdIndexRoute
   '/groups/$id/': typeof GroupsIdIndexRoute
@@ -335,6 +381,7 @@ export interface FileRouteTypes {
     | '/alerts/$id'
     | '/app-catalog/new'
     | '/groups/new'
+    | '/policies/built-in'
     | '/policies/new'
     | '/script-runs/$executionId'
     | '/scripts/new'
@@ -347,6 +394,7 @@ export interface FileRouteTypes {
     | '/policies/'
     | '/scripts/'
     | '/settings/'
+    | '/software/'
     | '/app-catalog/$id/edit'
     | '/devices/$id/edit'
     | '/groups/$id/edit'
@@ -354,6 +402,9 @@ export interface FileRouteTypes {
     | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
+    | '/software/os/$id'
+    | '/software/titles/$id'
+    | '/software/vulnerabilities/$cve'
     | '/app-catalog/$id/'
     | '/devices/$id/'
     | '/groups/$id/'
@@ -371,6 +422,7 @@ export interface FileRouteTypes {
     | '/alerts/$id'
     | '/app-catalog/new'
     | '/groups/new'
+    | '/policies/built-in'
     | '/policies/new'
     | '/script-runs/$executionId'
     | '/scripts/new'
@@ -383,6 +435,7 @@ export interface FileRouteTypes {
     | '/policies'
     | '/scripts'
     | '/settings'
+    | '/software'
     | '/app-catalog/$id/edit'
     | '/devices/$id/edit'
     | '/groups/$id/edit'
@@ -390,6 +443,9 @@ export interface FileRouteTypes {
     | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
+    | '/software/os/$id'
+    | '/software/titles/$id'
+    | '/software/vulnerabilities/$cve'
     | '/app-catalog/$id'
     | '/devices/$id'
     | '/groups/$id'
@@ -407,6 +463,7 @@ export interface FileRouteTypes {
     | '/alerts/$id'
     | '/app-catalog/new'
     | '/groups/new'
+    | '/policies/built-in'
     | '/policies/new'
     | '/script-runs/$executionId'
     | '/scripts/new'
@@ -419,6 +476,7 @@ export interface FileRouteTypes {
     | '/policies/'
     | '/scripts/'
     | '/settings/'
+    | '/software/'
     | '/app-catalog/$id/edit'
     | '/devices/$id/edit'
     | '/groups/$id/edit'
@@ -426,6 +484,9 @@ export interface FileRouteTypes {
     | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
+    | '/software/os/$id'
+    | '/software/titles/$id'
+    | '/software/vulnerabilities/$cve'
     | '/app-catalog/$id/'
     | '/devices/$id/'
     | '/groups/$id/'
@@ -444,6 +505,7 @@ export interface RootRouteChildren {
   AlertsIdRoute: typeof AlertsIdRoute
   AppCatalogNewRoute: typeof AppCatalogNewRoute
   GroupsNewRoute: typeof GroupsNewRoute
+  PoliciesBuiltInRoute: typeof PoliciesBuiltInRoute
   PoliciesNewRoute: typeof PoliciesNewRoute
   ScriptRunsExecutionIdRoute: typeof ScriptRunsExecutionIdRoute
   ScriptsNewRoute: typeof ScriptsNewRoute
@@ -456,6 +518,7 @@ export interface RootRouteChildren {
   PoliciesIndexRoute: typeof PoliciesIndexRoute
   ScriptsIndexRoute: typeof ScriptsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  SoftwareIndexRoute: typeof SoftwareIndexRoute
   AppCatalogIdEditRoute: typeof AppCatalogIdEditRoute
   DevicesIdEditRoute: typeof DevicesIdEditRoute
   GroupsIdEditRoute: typeof GroupsIdEditRoute
@@ -463,6 +526,9 @@ export interface RootRouteChildren {
   ScriptsIdEditRoute: typeof ScriptsIdEditRoute
   SettingsEnrollSecretsNewRoute: typeof SettingsEnrollSecretsNewRoute
   SettingsUsersNewRoute: typeof SettingsUsersNewRoute
+  SoftwareOsIdRoute: typeof SoftwareOsIdRoute
+  SoftwareTitlesIdRoute: typeof SoftwareTitlesIdRoute
+  SoftwareVulnerabilitiesCveRoute: typeof SoftwareVulnerabilitiesCveRoute
   AppCatalogIdIndexRoute: typeof AppCatalogIdIndexRoute
   DevicesIdIndexRoute: typeof DevicesIdIndexRoute
   GroupsIdIndexRoute: typeof GroupsIdIndexRoute
@@ -547,6 +613,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/policies/built-in': {
+      id: '/policies/built-in'
+      path: '/policies/built-in'
+      fullPath: '/policies/built-in'
+      preLoaderRoute: typeof PoliciesBuiltInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/policies/new': {
       id: '/policies/new'
       path: '/policies/new'
@@ -594,6 +667,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/recovery-keys'
       fullPath: '/settings/recovery-keys'
       preLoaderRoute: typeof SettingsRecoveryKeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/software/': {
+      id: '/software/'
+      path: '/software'
+      fullPath: '/software/'
+      preLoaderRoute: typeof SoftwareIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app-catalog/$id/': {
@@ -694,6 +774,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsUsersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/software/os/$id': {
+      id: '/software/os/$id'
+      path: '/software/os/$id'
+      fullPath: '/software/os/$id'
+      preLoaderRoute: typeof SoftwareOsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/software/titles/$id': {
+      id: '/software/titles/$id'
+      path: '/software/titles/$id'
+      fullPath: '/software/titles/$id'
+      preLoaderRoute: typeof SoftwareTitlesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/software/vulnerabilities/$cve': {
+      id: '/software/vulnerabilities/$cve'
+      path: '/software/vulnerabilities/$cve'
+      fullPath: '/software/vulnerabilities/$cve'
+      preLoaderRoute: typeof SoftwareVulnerabilitiesCveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/enroll-secrets/$id/edit': {
       id: '/settings/enroll-secrets/$id/edit'
       path: '/settings/enroll-secrets/$id/edit'
@@ -724,6 +825,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlertsIdRoute: AlertsIdRoute,
   AppCatalogNewRoute: AppCatalogNewRoute,
   GroupsNewRoute: GroupsNewRoute,
+  PoliciesBuiltInRoute: PoliciesBuiltInRoute,
   PoliciesNewRoute: PoliciesNewRoute,
   ScriptRunsExecutionIdRoute: ScriptRunsExecutionIdRoute,
   ScriptsNewRoute: ScriptsNewRoute,
@@ -736,6 +838,7 @@ const rootRouteChildren: RootRouteChildren = {
   PoliciesIndexRoute: PoliciesIndexRoute,
   ScriptsIndexRoute: ScriptsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  SoftwareIndexRoute: SoftwareIndexRoute,
   AppCatalogIdEditRoute: AppCatalogIdEditRoute,
   DevicesIdEditRoute: DevicesIdEditRoute,
   GroupsIdEditRoute: GroupsIdEditRoute,
@@ -743,6 +846,9 @@ const rootRouteChildren: RootRouteChildren = {
   ScriptsIdEditRoute: ScriptsIdEditRoute,
   SettingsEnrollSecretsNewRoute: SettingsEnrollSecretsNewRoute,
   SettingsUsersNewRoute: SettingsUsersNewRoute,
+  SoftwareOsIdRoute: SoftwareOsIdRoute,
+  SoftwareTitlesIdRoute: SoftwareTitlesIdRoute,
+  SoftwareVulnerabilitiesCveRoute: SoftwareVulnerabilitiesCveRoute,
   AppCatalogIdIndexRoute: AppCatalogIdIndexRoute,
   DevicesIdIndexRoute: DevicesIdIndexRoute,
   GroupsIdIndexRoute: GroupsIdIndexRoute,

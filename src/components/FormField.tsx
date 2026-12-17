@@ -41,10 +41,10 @@ export default function FormField({ field, value, onChange, disabled, error }: P
       )
       break
     case 'select':
-      control = <Dropdown options={field.options ?? []} value={value ?? ''} onChange={onChange} placeholder={field.placeholder || 'Select...'} disabled={disabled} searchable />
+      control = <Dropdown options={field.options ?? []} value={value ?? ''} onChange={onChange} placeholder={field.placeholder} disabled={disabled} searchable />
       break
     case 'multiselect':
-      control = <Dropdown options={field.options ?? []} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={field.placeholder || 'Select...'} disabled={disabled} searchable multiple />
+      control = <Dropdown options={field.options ?? []} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={field.placeholder} disabled={disabled} searchable multiple />
       break
     case 'checkbox':
       control = (

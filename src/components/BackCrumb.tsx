@@ -17,6 +17,7 @@ export type ParentPath =
   | '/scripts/$id'
   | '/app-catalog/$id'
   | '/settings/users/$id'
+  | '/software'
 
 export type Crumb = { label: string; to: ParentPath; params?: { id: string }; search?: Record<string, unknown> }
 

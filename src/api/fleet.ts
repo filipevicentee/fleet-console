@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, ApiError, apiText, withQuery } from './client'
+import { isFetching, REFETCH_POLL_MS } from '../utils/refetch'
 
 // --- Fleet's own data -------------------------------------------------------
 
@@ -29,6 +30,7 @@ export type HostDetails = Host & {
   orbit_version: string | null
   osquery_version: string
   last_enrolled_at: string
+  refetch_requested: boolean
   mdm?: { enrollment_status: string | null } | null
   policies?: { id: number; name: string; response: 'pass' | 'fail' | '' }[] | null
   users?: { username: string; uid: number; type: string }[] | null
@@ -61,7 +63,12 @@ export function useHosts({ page = 1, perPage = 20, q }: ListParams, extra: Recor
 }
 
 export const useHost = (id: number) =>
-  useQuery({ queryKey: ['host', id], queryFn: async () => (await api<{ host: HostDetails }>('GET', `/hosts/${id}`)).host })
+  useQuery({
+    queryKey: ['host', id],
+    queryFn: async () => (await api<{ host: HostDetails }>('GET', `/hosts/${id}`)).host,
+    // While a refetch is under way, ask again until the device has sent its details.
+    refetchInterval: (q) => (q.state.data && isFetching(q.state.data) ? REFETCH_POLL_MS : false),
+  })
 
 export const useHostUsedBy = (id: number) =>
   useQuery({ queryKey: ['host', id, 'used_by'], queryFn: async () => usedBy((await api<{ device_mapping: DeviceMapping[] | null }>('GET', `/hosts/${id}/device_mapping`)).device_mapping) })
@@ -74,6 +81,84 @@ export const useHostSoftware = (id: number, page: number, perPage: number) =>
     queryFn: () => api<{ software: HostSoftware[] | null; count: number }>('GET', withQuery(`/hosts/${id}/software`, { page: page - 1, per_page: perPage, order_key: 'name' })),
     placeholderData: keepPreviousData,
   })
+
+export type SoftwareTitle = {
+  id: number; name: string; display_name?: string; source: string; hosts_count: number; versions_count: number
+  versions: { id: number; version: string; vulnerabilities: string[] | null }[] | null
+}
+// Every device's software, by title. Fleet counts the devices once an hour.
+export function useSoftwareTitles({ page = 1, perPage = 20, q }: ListParams, vulnerable: boolean, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['software', page, perPage, q ?? '', vulnerable],
+    queryFn: () =>
+      api<{ software_titles: SoftwareTitle[] | null; count: number }>(
+        'GET',
+        withQuery('/software/titles', { page: page - 1, per_page: perPage, query: q, vulnerable: vulnerable || undefined, order_key: 'hosts_count', order_direction: 'desc' }),
+      ),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export type SoftwareTitleDetails = Omit<SoftwareTitle, 'versions'> & {
+  extension_for?: string; counts_updated_at: string | null
+  versions: { id: number; version: string; vulnerabilities: string[] | null; hosts_count?: number }[] | null
+}
+export const useSoftwareTitle = (id: number) =>
+  useQuery({ queryKey: ['software', 'title', id], queryFn: async () => (await api<{ software_title: SoftwareTitleDetails }>('GET', `/software/titles/${id}`)).software_title })
+
+// The title of one software version, by name, source and browser (what makes a title unique). Null if none.
+export async function findSoftwareTitle(v: { name: string; source: string; extension_for?: string }) {
+  const res = await api<{ software_titles: (SoftwareTitle & { extension_for?: string })[] | null }>(
+    'GET',
+    withQuery('/software/titles', { query: v.name, per_page: 100, order_key: 'hosts_count', order_direction: 'desc' }),
+  )
+  const match = (res.software_titles ?? []).find((t) => t.name === v.name && t.source === v.source && (t.extension_for ?? '') === (v.extension_for ?? ''))
+  return match?.id ?? null
+}
+
+// One operating system version (name + version) across every device. Fleet counts the devices once an hour.
+export type OsVersionDetails = {
+  os_version_id: number; name: string; name_only: string; version: string; platform: string; hosts_count: number
+  vulnerabilities: { cve: string; created_at: string }[] | null
+}
+export type OsVersionSummary = Omit<OsVersionDetails, 'vulnerabilities'> & { vulnerabilities_count: number }
+// Every operating system version at once: there are few, and Fleet's list has no text search.
+export const useOsVersions = (enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: ['os_versions', 'all'],
+    queryFn: async () => (await api<{ os_versions: OsVersionSummary[] | null }>('GET', withQuery('/os_versions', { per_page: 1000, order_key: 'hosts_count', order_direction: 'desc' }))).os_versions ?? [],
+  })
+export const useOsVersion = (id: number) =>
+  useQuery({
+    queryKey: ['os_versions', id],
+    queryFn: () => api<{ os_version: OsVersionDetails; counts_updated_at: string | null }>('GET', `/os_versions/${id}`),
+  })
+
+// Known vulnerabilities on any device. Fleet free has no severity scores (CVSS, EPSS, exploited): those are Premium.
+export type Vulnerability = { cve: string; details_link: string; hosts_count: number; created_at: string }
+export type VulnerabilityDetails = {
+  vulnerability: Vulnerability
+  software: { id: number; name: string; version: string; source: string; extension_for?: string; hosts_count?: number; resolved_in_version: string | null }[] | null
+  os_versions: { os_version_id: number; name: string; name_only: string; version: string; platform: string; hosts_count: number; resolved_in_version: string | null }[] | null
+}
+// Null: Fleet knows the CVE but no device has it any more (Fleet answers 204).
+export const useVulnerability = (cve: string) =>
+  useQuery({ queryKey: ['vulnerabilities', 'one', cve], queryFn: async () => (await api<VulnerabilityDetails | undefined>('GET', `/vulnerabilities/${encodeURIComponent(cve)}`)) ?? null })
+
+export function useVulnerabilities({ page = 1, perPage = 20, q }: ListParams, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['vulnerabilities', page, perPage, q ?? ''],
+    queryFn: () =>
+      api<{ vulnerabilities: Vulnerability[] | null; count: number }>(
+        'GET',
+        withQuery('/vulnerabilities', { page: page - 1, per_page: perPage, query: q, order_key: 'hosts_count', order_direction: 'desc' }),
+      ),
+    placeholderData: keepPreviousData,
+  })
+}
 
 export type HostSummary = { totals_hosts_count: number; online_count: number; offline_count: number; new_count: number; mia_count: number }
 export const useHostSummary = () => useQuery({ queryKey: ['host_summary'], queryFn: () => api<HostSummary>('GET', '/host_summary') })
@@ -284,8 +369,14 @@ export const usePolicy = (id: number) =>
   useQuery({ queryKey: ['policies', id], queryFn: async () => (await api<{ policy: PolicyDetails }>('GET', `/policies/${id}`)).policy })
 
 // Fleet policies that are built-in ones now: their name and query cannot be changed.
+export type BuiltinPolicy = { key: string; name: string; platform: string; description: string; query: string; on_failure: string; policy_id?: number }
+export type BuiltinSet = { key: string; name: string; description: string; enabled: boolean; updated_by?: string; updated_at?: string; policies: BuiltinPolicy[] | null }
+// Our fork's fixed sets of policies, each turned on or off as a whole.
+export const useBuiltinSets = () =>
+  useQuery({ queryKey: ['builtin_policies', 'sets'], queryFn: () => api<{ sets: BuiltinSet[] | null; can_edit: boolean }>('GET', '/custom/builtin_policies'), staleTime: 0 })
 export const useBuiltinPolicyIds = () =>
-  useQuery({ queryKey: ['builtin_policies'], queryFn: async () => (await api<{ policy_ids: number[] | null }>('GET', '/custom/builtin_policies')).policy_ids ?? [] })
+  // Read fresh each time: a set may have been switched in Fleet's own app.
+  useQuery({ queryKey: ['builtin_policies'], queryFn: async () => (await api<{ policy_ids: number[] | null }>('GET', '/custom/builtin_policies')).policy_ids ?? [], staleTime: 0 })
 
 export const usePolicyRuns = (policyId: number) =>
   useQuery({

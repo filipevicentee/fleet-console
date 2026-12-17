@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
+import { ExternalLink, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
@@ -28,10 +28,22 @@ export type Policy = {
   passing: number
   failing: number
   on_failure: 'check' | 'notify' | 'script'
+  builtin: boolean
 }
 
 const columns: ColumnDef<Policy>[] = [
-  { key: 'name', label: 'Name', width: 'minmax(260px, 2.5fr)' },
+  {
+    key: 'name',
+    label: 'Name',
+    width: 'minmax(260px, 2.5fr)',
+    render: (p) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate">{p.name}</span>
+        {p.builtin && <span className="shrink-0 rounded border border-border px-1.5 text-xs text-text-3">Built-in</span>}
+      </span>
+    ),
+    exportValue: (p) => p.name,
+  },
   { key: 'platform', label: 'Platform', width: 'minmax(130px, 1fr)' },
   { key: 'groups', label: 'Groups', width: 'minmax(160px, 1.2fr)' },
   { key: 'passing', label: 'Passing', width: '100px' },
@@ -63,7 +75,6 @@ export default function PoliciesPage() {
   const groups = useGroups()
   const assignments = useGroupAssignments()
   const automation = useAutomation()
-  // Built-in policies are turned off on their own page, never deleted here.
   const builtin = new Set(useBuiltinPolicyIds().data ?? [])
   const groupNames = (id: number) =>
     (assignments.data?.policy_groups[String(id)] ?? []).map((g) => groups.data?.find((x) => x.id === g)?.name).filter((n): n is string => !!n)
@@ -75,12 +86,14 @@ export default function PoliciesPage() {
     passing: p.passing_host_count,
     failing: p.failing_host_count,
     on_failure: automation.data?.policies[String(p.id)]?.action ?? 'check',
+    builtin: builtin.has(p.id),
   }))
   const { rows, total } = clientList(all, search, (p) => [p.name, ...p.groups])
 
   return (
     <ListPage
       title="Policies"
+      link={{ label: 'Built-in policies', icon: <ShieldCheck />, onClick: () => navigate({ to: '/policies/built-in' }) }}
       add={{ label: 'Add Policy', onClick: () => navigate({ to: '/policies/new' }) }}
       exportName="policies.csv"
       search={search}
@@ -96,10 +109,11 @@ export default function PoliciesPage() {
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/policies/$id', params: { id: String(r.id) } }) },
         { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/policies/$id/edit', params: { id: String(r.id) } }) },
-        ...(builtin.has(r.id) ? [] : [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) }]),
+        // Built-in policies are not deleted here: they go when their set is turned off.
+        ...(r.builtin ? [] : [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) }]),
       ]}
       bulkActions={(sel) => {
-        const own = sel.filter((p) => !builtin.has(p.id))
+        const own = sel.filter((p) => !p.builtin)
         return own.length ? [{ label: own.length < sel.length ? `Delete ${own.length} (not built-in)` : 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(own) }] : []
       }}
     />

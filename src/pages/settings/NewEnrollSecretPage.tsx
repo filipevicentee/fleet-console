@@ -21,7 +21,7 @@ export default function NewEnrollSecretPage() {
   const [secret] = useState(() => randomSecret())
   const groups = useGroups()
   return (
-    <NewItemPage parent={{ label: 'Enroll secrets', to: '/settings/enroll-secrets' }} title="New enroll secret">
+    <NewItemPage parent={[{ label: 'Settings', to: '/settings' }, { label: 'Enroll', to: '/settings/enroll-secrets' }]} title="New enroll secret">
       <GenericFormPage fields={withOptions(fields, { group: (groups.data ?? []).map((g) => ({ value: g.id, label: g.name })) })} initial={{ secret }} onSave={save} fallbackURL="/settings/enroll-secrets" />
     </NewItemPage>
   )

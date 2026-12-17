@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ModalPresence } from '../../components/Modal'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
   isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostScriptActivities, useHostSoftware, useHostUsedBy,
@@ -10,13 +10,16 @@ import {
 import ActionMenu, { type MenuItem } from '../../components/ActionMenu'
 import Badge, { type BadgeColor } from '../../components/Badge'
 import BackCrumb from '../../components/BackCrumb'
+import { DetailState } from '../../components/Detail'
 import { Button } from '../../components/Button'
 import Card from '../../components/Card'
+import SegmentedControl from '../../components/SegmentedControl'
 import DataList, { type ColumnDef } from '../../components/DataList'
 import { formatBytes, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { PAGE_SIZES } from '../../utils/pagination'
-import { refetchHosts } from '../../api/actions'
-import { runAction } from '../../utils/feedback'
+import { softwareSource } from '../../utils/software'
+import PageLoading from '../../components/PageLoading'
+import RefetchButton from './RefetchButton'
 import { resultOf, runStartedBy } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
@@ -89,7 +92,6 @@ function Policies({ host }: { host: HostDetails }) {
 }
 
 type SoftwareRow = HostSoftware & { version: string; type: string }
-const SOURCES: Record<string, string> = { programs: 'Program', apps: 'App', chrome_extensions: 'Browser extension', firefox_addons: 'Browser extension', vscode_extensions: 'VS Code extension', homebrew_packages: 'Homebrew', pkg_packages: 'Package' }
 const softwareColumns: ColumnDef<SoftwareRow>[] = [
   { key: 'name', label: 'Name', width: 'minmax(220px, 2fr)', render: (s) => s.display_name || s.name, exportValue: (s) => s.display_name || s.name },
   { key: 'version', label: 'Version', width: 'minmax(120px, 1fr)' },
@@ -100,10 +102,11 @@ function SoftwareCard({ hostId }: { hostId: number }) {
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
   const software = useHostSoftware(hostId, page, per)
+  const navigate = useNavigate()
   const rows: SoftwareRow[] = (software.data?.software ?? []).map((s) => ({
     ...s,
     version: (s.installed_versions ?? []).map((v) => v.version).join(', '),
-    type: SOURCES[s.source] ?? s.source,
+    type: softwareSource(s.source),
   }))
   return (
     <Card title={software.data ? `Software · ${software.data.count}` : 'Software'}>
@@ -111,6 +114,7 @@ function SoftwareCard({ hostId }: { hostId: number }) {
         rows={rows}
         columns={softwareColumns}
         getId={(s) => s.id}
+        onRowClick={(s) => navigate({ to: '/software/titles/$id', params: { id: String(s.id) } })}
         loading={software.isPending}
         emptyTitle={software.error ? 'Could not load from Fleet' : 'No software reported'}
         emptyDescription={software.error?.message}
@@ -175,6 +179,7 @@ function UsedBy({ hostId, editable, onEdit }: { hostId: number; editable: boolea
 export default function DevicePage() {
   const { id: idParam } = route.useParams()
   const navigate = route.useNavigate()
+  const { tab = 'details' } = route.useSearch()
   const id = Number(idParam)
   const { data: me } = useMe()
   const host = useHost(id)
@@ -186,15 +191,9 @@ export default function DevicePage() {
   const assignments = useGroupAssignments()
   const [dialog, setDialog] = useState<DialogKind | null>(null)
 
-  if (host.isPending) return <div className="p-6 text-sm text-text-3">Loading…</div>
+  if (host.isPending) return <PageLoading />
   if (host.error || !host.data) {
-    return (
-      <div className="flex flex-col gap-2.5 p-6">
-        <BackCrumb parent={{ label: 'Devices', to: '/devices' }} title="Not found" />
-        <h1 className="text-xl text-text-1">{host.error && 'status' in host.error && host.error.status === 404 ? 'No such device' : 'Could not load this device'}</h1>
-        {host.error && <p className="text-sm text-text-3">{host.error.message}</p>}
-      </div>
-    )
+    return <DetailState crumb={{ label: 'Devices', to: '/devices' }} query={host} noun="device" />
   }
 
   const device = host.data
@@ -268,9 +267,7 @@ export default function DevicePage() {
             <Button variant="outlined" size="sm" icon={<Pencil />} onClick={() => navigate({ to: '/devices/$id/edit', params: { id: idParam } })}>
               Edit
             </Button>
-            <Button variant="outlined" size="sm" icon={<RefreshCw />} onClick={() => runAction(() => refetchHosts([id]), 'Refetch asked for: the details update when the device next reports.')}>
-              Refetch
-            </Button>
+            <RefetchButton host={device} />
             <ActionMenu items={actions} label="Actions" className="flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-sm text-white transition hover:bg-accent-hover">
               Actions
               <ChevronDown className="size-4" strokeWidth={1.5} />
@@ -279,11 +276,22 @@ export default function DevicePage() {
         )}
       </div>
 
+      <div className="w-72">
+        <SegmentedControl
+          label="Show"
+          value={tab}
+          onChange={(t) => navigate({ search: { tab: t === 'details' ? undefined : t }, replace: true })}
+          options={[{ value: 'details', label: 'Details' }, { value: 'software', label: 'Software' }]}
+        />
+      </div>
+
+      {tab === 'software' ? (
+        <SoftwareCard hostId={id} />
+      ) : (
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
           <Details host={device} />
           <Policies host={device} />
-          <SoftwareCard hostId={id} />
           <Runs hostId={id} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
@@ -291,6 +299,7 @@ export default function DevicePage() {
           {windows && <RecoveryKeyCard hostId={id} canReveal={editable} onReplace={open('replace_key')} locked={lockLive} />}
         </div>
       </div>
+      )}
 
       <ModalPresence>
       {dialog && (

@@ -1,7 +1,7 @@
 import { createRootRoute, redirect } from '@tanstack/react-router'
 import { getToken } from '../api/client'
 import Root from '../components/Root'
-import PagePlaceholder from '../components/PagePlaceholder'
+import NotFound from '../components/NotFound'
 
 export const Route = createRootRoute({
   // Every page but the sign-in needs a token.
@@ -11,5 +11,5 @@ export const Route = createRootRoute({
     }
   },
   component: Root,
-  notFoundComponent: () => <PagePlaceholder title="Page not found" />,
+  notFoundComponent: () => <NotFound title="Page not found" description="The address may be wrong, or the page has moved." />,
 })

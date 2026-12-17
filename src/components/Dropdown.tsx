@@ -22,7 +22,7 @@ export default function Dropdown({
   options,
   value,
   onChange,
-  placeholder = "Select...",
+  placeholder,
   searchable = false,
   disabled = false,
   multiple = false
@@ -64,15 +64,18 @@ export default function Dropdown({
     return options.filter((o) => o.label.toLowerCase().includes(q));
   }, [options, searchable, query]);
 
+  // Nothing chosen and no placeholder: the first option, greyed, says what the list holds.
+  const emptyText = placeholder ?? options[0]?.label ?? "";
+
   const labelText = useMemo(() => {
     if (multiple) {
-      if (selectedOptions.length === 0) return placeholder;
+      if (selectedOptions.length === 0) return emptyText;
       if (selectedOptions.length === 1) return selectedOptions[0].label;
       return `${selectedOptions.length} selected`;
     } else {
-      return selectedOptions[0]?.label ?? placeholder;
+      return selectedOptions[0]?.label ?? emptyText;
     }
-  }, [multiple, selectedOptions, placeholder]);
+  }, [multiple, selectedOptions, emptyText]);
 
   const toggle = (val: string | number) => {
     if (!multiple) {
@@ -107,7 +110,7 @@ export default function Dropdown({
             </span>
           )}
           <span className={`truncate ${selectedOptions.length ? "" : "text-text-3"}`}>
-            {labelText ?? placeholder}
+            {labelText}
           </span>
         </span>
         <ChevronDown className={`size-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />

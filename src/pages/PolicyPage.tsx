@@ -3,7 +3,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { Pencil, Trash2 } from 'lucide-react'
 import { canEdit, useMe } from '../api/auth'
 import {
-  platformLabel, useAutomation, useGroupAssignments, useGroups, useHosts, usedBy, usePolicy, usePolicyRuns,
+  platformLabel, useAutomation, useBuiltinPolicyIds, useGroupAssignments, useGroups, useHosts, usedBy, usePolicy, usePolicyRuns,
   type AutomationOverview, type Host, type PolicyAutomation, type ScriptRun,
 } from '../api/fleet'
 import Badge from '../components/Badge'
@@ -63,6 +63,7 @@ export default function PolicyPage() {
   const assignments = useGroupAssignments()
   const automation = useAutomation()
   const runs = usePolicyRuns(policyId)
+  const builtinIds = useBuiltinPolicyIds()
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
   const failing = useHosts({ page, perPage: per }, { policy_id: policyId, policy_response: 'failing' })
@@ -71,6 +72,8 @@ export default function PolicyPage() {
 
   const p = policy.data
   const groupNames = (assignments.data?.policy_groups[String(p.id)] ?? []).map((g) => groups.data?.find((x) => x.id === g)?.name).filter(Boolean)
+  const builtin = (builtinIds.data ?? []).includes(p.id)
+  // Built-in policies: only groups and "On failure" are edited, and they go when their set is turned off.
   const editable = canEdit(me)
   const failingRows: FailingHost[] = (failing.data?.hosts ?? []).map((h) => ({ ...h, used_by: usedBy(h.device_mapping) }))
 
@@ -79,28 +82,35 @@ export default function PolicyPage() {
       <DetailHeader
         crumb={crumb}
         title={p.name}
-        badges={p.failing_host_count > 0 ? <Badge color="red">{p.failing_host_count} failing</Badge> : null}
+        badges={
+          <>
+            {builtin && <Badge color="gray">Built-in</Badge>}
+            {p.failing_host_count > 0 && <Badge color="red">{p.failing_host_count} failing</Badge>}
+          </>
+        }
         subtitle={p.updated_at && <>Updated <span title={formatDateTime(p.updated_at)}>{formatRelative(p.updated_at)}</span>{p.author_name && ` · added by ${p.author_name}`}</>}
         actions={
           editable && (
             <>
               <Button size="sm" variant="outlined" icon={<Pencil />} onClick={() => navigate({ to: '/policies/$id/edit', params: { id } })}>Edit</Button>
-              <Button size="sm" variant="red-outlined" icon={<Trash2 />}
-                onClick={() =>
-                  confirmAction({
-                    title: `Delete "${p.name}"?`,
-                    description: 'Its results on every device are deleted too.',
-                    confirmLabel: 'Delete',
-                    run: async () => {
-                      await deletePolicies([p.id])
-                      navigate({ to: '/policies' })
-                    },
-                    done: 'Policy deleted.',
-                  })
-                }
-              >
-                Delete
-              </Button>
+              {!builtin && (
+                <Button size="sm" variant="red-outlined" icon={<Trash2 />}
+                  onClick={() =>
+                    confirmAction({
+                      title: `Delete "${p.name}"?`,
+                      description: 'Its results on every device are deleted too.',
+                      confirmLabel: 'Delete',
+                      run: async () => {
+                        await deletePolicies([p.id])
+                        navigate({ to: '/policies' })
+                      },
+                      done: 'Policy deleted.',
+                    })
+                  }
+                >
+                  Delete
+                </Button>
+              )}
             </>
           )
         }

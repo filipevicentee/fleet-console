@@ -17,7 +17,7 @@ export default function EditEnrollSecretPage() {
   const secrets = useEnrollSecrets()
   const groups = useGroups()
   const secret = secrets.data?.find((s) => s.id === id)
-  const crumb = [{ label: 'Settings', to: '/settings' as const }, { label: 'Enroll secrets', to: '/settings/enroll-secrets' as const }]
+  const crumb = [{ label: 'Settings', to: '/settings' as const }, { label: 'Enroll', to: '/settings/enroll-secrets' as const }]
   if (!secret) return <DetailState crumb={crumb} query={{ isPending: secrets.isPending, error: secrets.error }} noun="enroll secret" />
 
   return (

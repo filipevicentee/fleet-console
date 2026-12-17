@@ -38,12 +38,12 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
       <nav
         aria-label="Main"
         inert={!open}
-        className={`fixed top-12 left-0 z-50 flex h-[calc(100%-3rem)] w-56 flex-col bg-linear-to-b from-gradient to-bg transition lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed top-12 left-0 z-50 flex h-[calc(100%-3rem)] w-56 flex-col bg-bg transition lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         {/* Inward curve where the drawer meets the overlay, like the content card's corner */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute top-0 left-full size-4 bg-[radial-gradient(circle_at_100%_100%,transparent_16px,var(--color-gradient)_16.5px)] transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute top-0 left-full size-4 bg-[radial-gradient(circle_at_100%_100%,transparent_16px,var(--color-bg)_16.5px)] transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`}
         />
         <div className="flex h-full flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
           <NavLinks onNavigate={onClose} />

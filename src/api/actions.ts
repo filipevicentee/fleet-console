@@ -1,5 +1,6 @@
 import { api, apiText, withQuery } from './client'
 import { refresh } from './queryClient'
+import { refetchAsked } from '../utils/refetch'
 import type { GroupAssignments } from './fleet'
 
 // Every change the app makes in Fleet. Each one reads again what it changed.
@@ -41,7 +42,10 @@ export async function setHostsGroup(hostIds: number[], groupId: number | null) {
 }
 
 export async function refetchHosts(hostIds: number[]) {
-  for (const id of hostIds) await api('POST', `/hosts/${id}/refetch`)
+  for (const id of hostIds) {
+    await api('POST', `/hosts/${id}/refetch`)
+    refetchAsked(id)
+  }
   await refresh(...hostIds.map((id) => ['host', id]))
 }
 
@@ -187,9 +191,15 @@ export async function createPolicy(v: PolicyValues) {
   return policy.id
 }
 
-// A built-in policy keeps its name and query: only its groups and "On failure" are saved.
-export async function savePolicy(id: number, v: PolicyValues, builtin: boolean, paused: boolean) {
-  if (!builtin) await api('PATCH', `/policies/${id}`, fleetPolicy(v))
+// A built-in policy: Fleet's own fields stay as the set made them; only groups and "On failure" change.
+export async function saveBuiltinPolicy(id: number, v: PolicyValues, paused: boolean) {
+  await setPolicyGroups(id, v.groups ?? [])
+  await setPolicyAutomation(id, v, paused)
+  await refresh(['policies'], ['groups'], ['automation'])
+}
+
+export async function savePolicy(id: number, v: PolicyValues, paused: boolean) {
+  await api('PATCH', `/policies/${id}`, fleetPolicy(v))
   await setPolicyGroups(id, v.groups ?? [])
   await setPolicyAutomation(id, v, paused)
   await refresh(['policies'], ['groups'], ['automation'])
@@ -198,6 +208,12 @@ export async function savePolicy(id: number, v: PolicyValues, builtin: boolean, 
 export async function deletePolicies(ids: number[]) {
   await api('POST', '/policies/delete', { ids })
   await refresh(['policies'], ['groups'], ['automation'])
+}
+
+// On: the set's policies are made (or a policy of the same name is taken over). Off: they are deleted, with their results.
+export async function setBuiltinSet(key: string, enabled: boolean) {
+  await api('PUT', `/custom/builtin_policies/${key}`, { enabled })
+  await refresh(['builtin_policies'], ['policies'], ['groups'], ['automation'])
 }
 
 export async function setAutomationEnabled(enabled: boolean) {

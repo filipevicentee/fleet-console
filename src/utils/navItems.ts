@@ -6,6 +6,7 @@ import {
   Network,
   ScrollText,
   Settings,
+  Package,
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react'
@@ -13,7 +14,7 @@ import {
 export type NavItem = {
   label: string
   icon: LucideIcon
-  to: '/' | '/alerts' | '/devices' | '/groups' | '/policies' | '/scripts' | '/app-catalog' | '/settings'
+  to: '/' | '/alerts' | '/devices' | '/groups' | '/policies' | '/scripts' | '/app-catalog' | '/software' | '/settings'
 }
 
 export const navItems: NavItem[] = [
@@ -24,5 +25,6 @@ export const navItems: NavItem[] = [
   { label: 'Policies', icon: ScrollText, to: '/policies' },
   { label: 'Scripts', icon: SquareTerminal, to: '/scripts' },
   { label: 'App Catalog', icon: CloudDownload, to: '/app-catalog' },
+  { label: 'Software', icon: Package, to: '/software' },
   { label: 'Settings', icon: Settings, to: '/settings' },
 ]

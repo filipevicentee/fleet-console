@@ -5,12 +5,11 @@ import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
 import { withOptions } from '../../utils/fieldOptions'
 import { newPolicyDefaults, policyFields } from '../policyFields'
-import { deletePolicies, savePolicy, type PolicyValues } from '../../api/actions'
+import { deletePolicies, saveBuiltinPolicy, savePolicy, type PolicyValues } from '../../api/actions'
 
 const route = getRouteApi('/policies/$id/edit')
 
-// What our fork lets change on a built-in policy: who gets it and what happens on failure.
-const BUILTIN_EDITABLE = ['groups', 'on_failure', 'script_windows', 'script_macos', 'attempts', 'wait_minutes', 'then']
+const BUILTIN_EDITABLE = new Set(['groups', 'on_failure', 'script_windows', 'script_macos', 'attempts', 'wait_minutes', 'then'])
 
 export default function EditPolicyPage() {
   const { id } = route.useParams()
@@ -24,26 +23,30 @@ export default function EditPolicyPage() {
   if (waiting) return <DetailState crumb={crumb} query={waiting} noun="policy" />
 
   const p = policy.data!
-  const isBuiltin = builtin.data!.includes(p.id)
   const a = automation.data!.policies[String(p.id)]
   const scripts = (platform: string) =>
     automation.data!.scripts.filter((s) => s.platform === platform).map((s) => ({ value: s.value, label: s.builtin ? `${s.name} (built in)` : s.name }))
   // The rest stay in the form unseen: the script choices depend on the platforms.
-  const fields = withOptions(isBuiltin ? policyFields.map((f) => (BUILTIN_EDITABLE.includes(f.name) ? f : { ...f, hidden: true })) : policyFields, {
+  const fields = withOptions(policyFields, {
     groups: (groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
     script_windows: scripts('windows'),
     script_macos: scripts('darwin'),
   })
   const platform = p.platform ? p.platform.split(',').map((x) => x.trim()) : newPolicyDefaults.platform
+  const isBuiltin = builtin.data!.includes(p.id)
+  // A built-in policy keeps what its set made (name, query, platforms): only groups and "On failure" are edited.
+  // Its platforms stay in the form unseen: they decide which script choices show.
+  const shown = isBuiltin
+    ? fields.filter((f) => BUILTIN_EDITABLE.has(f.name)).concat({ ...fields.find((f) => f.name === 'platform')!, hidden: true })
+    : fields
 
   return (
     <NewItemPage
       parent={[crumb, { label: p.name, to: '/policies/$id', params: { id } }]}
-      title="Edit policy"
-      description={isBuiltin ? 'A built-in policy: its name and query stay as they are. Turn it off under Built-in policies.' : undefined}
+      title={isBuiltin ? 'Edit built-in policy' : 'Edit policy'}
     >
       <GenericFormPage
-        fields={fields}
+        fields={shown}
         initial={{
           id: p.id,
           query: p.query,
@@ -59,7 +62,7 @@ export default function EditPolicyPage() {
           wait_minutes: a?.wait_minutes ?? newPolicyDefaults.wait_minutes,
           then: a?.when_exhausted ?? newPolicyDefaults.then,
         }}
-        onSave={(v) => savePolicy(p.id, v as PolicyValues, isBuiltin, a?.paused ?? false)}
+        onSave={(v) => (isBuiltin ? saveBuiltinPolicy : savePolicy)(p.id, v as PolicyValues, a?.paused ?? false)}
         onDelete={isBuiltin ? undefined : () => deletePolicies([p.id])}
         fallbackURL="/policies"
         deleteMessage={`Delete the policy "${p.name}"? Its results on every device go with it.`}
