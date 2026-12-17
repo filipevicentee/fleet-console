@@ -1,0 +1,57 @@
+# Settings that can be changed in docker-compose.yml without rebuilding the image:
+#   FLEET_UPSTREAM  where Fleet is, as seen from this container (default https://fleet:1337)
+#   FLEET_TLS_NAME  the name or address Fleet's certificate is made out to (default 192.168.5.68)
+# Certificate files are mounted at run time into /certs:
+#   console.crt + console.key  this site's own certificate (the lab reuses Fleet's)
+#   ca.pem                     the CA that signed Fleet's certificate
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		# Only TCP is published; HTTP/3 would need UDP 8443 too.
+		protocols h1 h2
+	}
+}
+
+https://:8443 {
+	tls /certs/console.crt /certs/console.key
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# Everything under /api goes to Fleet; Fleet itself checks who is signed in.
+	handle /api/* {
+		reverse_proxy {$FLEET_UPSTREAM:https://fleet:1337} {
+			# Fleet takes the caller's address from these headers (sign-in limits, its logs):
+			# never pass on what the browser sent, set the real address instead.
+			header_up -True-Client-IP
+			header_up X-Real-IP {remote_host}
+			transport http {
+				tls_server_name {$FLEET_TLS_NAME:192.168.5.68}
+				tls_trust_pool file /certs/ca.pem
+			}
+		}
+	}
+
+	# Built files have a fingerprint in their names, so they can be kept for a year;
+	# a missing one is a plain 404, never the main page.
+	handle /assets/* {
+		root * /srv
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else: the file if it exists, else the main page (addresses like /hosts/5
+	# exist only in the browser). Never cached, so a new version shows on the next reload.
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

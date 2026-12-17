@@ -250,10 +250,51 @@ export type CatalogApp = {
   id: number; name: string; platform: 'windows' | 'darwin'; kind: string; version: string; file_name: string; size: number
   all_groups: boolean; group_ids: number[]; url: string; has_file: boolean; link_problem?: string
   sha256: string; install_args: string; signer: string; url_signer: string; uploaded_by: string; uploaded_at: string
-  link_checked_at?: string; link_problem_at?: string
+  link_checked_at?: string; link_problem_at?: string; remove_old?: boolean
+  // Versions. current_version is empty unless version_state is 'verified': 'not_verified' = the link could not be
+  // checked, 'unknown' = the installer names no version.
+  software_title_id: number; software_title_manual: boolean; software_title_name: string
+  current_version: string; version_state: 'verified' | 'not_verified' | 'unknown'
+  link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean
+  versions: { version: string; devices: number; behind: boolean }[] | null; devices_installed: number; devices_behind: number
 }
 export const useApps = () =>
   useQuery({ queryKey: ['apps'], queryFn: () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps') })
+
+// What to show as an app's current version.
+// (A Fleet server from before versions has no state: then it is the version IT gave.)
+export const currentVersionText = (a: Pick<CatalogApp, 'current_version' | 'version_state'> & { version?: string }) =>
+  a.version_state === 'verified' ? a.current_version : a.version_state === 'not_verified' ? 'Not verified' : a.version_state ? 'Not known' : a.version ?? ''
+
+// The devices that have the app, from Fleet's software inventory (about hourly).
+export type AppDevice = { host_id: number; name: string; version: string; behind: boolean; behind_since?: string; installing: boolean }
+export const useAppDevices = (appId: number, enabled = true) =>
+  useQuery({ queryKey: ['apps', appId, 'devices'], enabled, queryFn: async () => (await api<{ devices: AppDevice[] | null }>('GET', `/custom/apps/${appId}/devices`)).devices ?? [] })
+
+// The catalog's apps one device is offered or has.
+export type HostApp = {
+  id: number; name: string; current_version: string; version_state: CatalogApp['version_state']; installed_version: string
+  installed: boolean; behind: boolean; offered: boolean; fleet_updates: boolean; installing: boolean
+}
+export const useHostApps = (hostId: number) =>
+  useQuery({ queryKey: ['host', hostId, 'apps'], queryFn: async () => (await api<{ apps: HostApp[] | null }>('GET', `/custom/hosts/${hostId}/apps`)).apps ?? [] })
+
+// Every entry of Fleet's software list, to pick the one an app points to. Read page by page.
+export const useAllSoftwareTitles = (enabled = true) =>
+  useQuery({
+    queryKey: ['software', 'all_titles'],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const all: SoftwareTitle[] = []
+      for (let page = 0; page < 50; page += 1) {
+        const res = await api<{ software_titles: SoftwareTitle[] | null; count: number }>('GET', withQuery('/software/titles', { page, per_page: 200, order_key: 'name', order_direction: 'asc' }))
+        all.push(...(res.software_titles ?? []))
+        if (!res.software_titles?.length || all.length >= res.count) break
+      }
+      return all
+    },
+  })
 
 export type RecoveryKeyStatus = { host_id: number; configured: boolean; keys: { recovery_key_id: string; stored_at: string; confirmed: boolean }[] | null; busy: boolean }
 export const useRecoveryKey = (hostId: number, enabled: boolean) =>

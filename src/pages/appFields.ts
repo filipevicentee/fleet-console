@@ -29,6 +29,10 @@ export const appFields: FieldDef[] = [
     name: 'remove_old', label: 'Remove the older version too', input: 'checkbox', showIf: (v) => kindOf(v) === 'msix',
     help: 'People lose the settings they had in the old version.',
   },
+  {
+    name: 'fleet_updates', label: 'Fleet updates it', input: 'checkbox',
+    help: 'For in-house apps and others without their own updater: Fleet installs the current version on devices that have an older one. Leave off when the app updates itself, or when its installer does not upgrade in place.',
+  },
   { name: 'all_groups', label: 'Offer to all groups, and devices in no group', input: 'checkbox' },
   { name: 'groups', label: 'Offered to', input: 'multiselect', options: [], placeholder: 'Pick groups', required: true, showIf: (v) => !v.all_groups },
   {
@@ -36,9 +40,19 @@ export const appFields: FieldDef[] = [
   },
 ]
 
+// Which entry of Fleet's software list tells the version each device has. Only on an app that exists:
+// a new app is matched by name.
+const softwareField: FieldDef = {
+  name: 'software_title_id', label: 'Software it points to', input: 'select', options: [], placeholder: 'Pick software',
+  help: 'The entry in Fleet\'s software list that this app is. Fleet reads each device\'s installed version from it.',
+}
+
 // On an app that exists, a chosen file replaces the one kept now.
 export const appEditFields = (fileName: string): FieldDef[] =>
-  appFields.map((f) => (f.name === 'file' ? { ...f, label: fileName ? 'Replace the fallback file' : 'Add a fallback file', help: fileName ? `Now: ${fileName}` : undefined } : f))
+  appFields.flatMap((f) => {
+    if (f.name === 'file') return [{ ...f, label: fileName ? 'Replace the fallback file' : 'Add a fallback file', help: fileName ? `Now: ${fileName}` : undefined }]
+    return f.name === 'fleet_updates' ? [softwareField, f] : [f]
+  })
 
 // `has_file`: the app keeps a file already, so a link is not required.
 export function checkApp(values: FormValues, hasFile = false) {
@@ -59,6 +73,8 @@ export function appSettings(v: FormValues): AppSettings {
   if (v.version?.trim()) s.version = v.version.trim()
   if ('install_args' in v) s.install_args = String(v.install_args ?? '').trim()
   if ('remove_old' in v) s.remove_old = !!v.remove_old
+  if ('fleet_updates' in v) s.fleet_updates = !!v.fleet_updates
+  if ('software_title_id' in v) s.software_title_id = Number(v.software_title_id) || 0
   s.all_groups = !!v.all_groups
   s.group_ids = v.all_groups ? [] : (v.groups ?? []).map(Number)
   if ('allow_unsigned' in v) s.allow_unsigned = !!v.allow_unsigned

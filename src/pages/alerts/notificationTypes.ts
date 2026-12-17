@@ -24,6 +24,8 @@ export const TYPE_LABELS = {
   lock_key_kept: 'Key not replaced',
   app_requested: 'App requested',
   app_install_failed: 'App install failed',
+  app_devices_behind: 'Devices behind on an app',
+  app_link_changed: 'App link changed',
 } as const
 
 export type NotificationType = keyof typeof TYPE_LABELS
@@ -77,6 +79,8 @@ const SEVERITY: Partial<Record<NotificationType, Severity>> = {
   lock_unclear: 'warning',
   lock_not_restarted: 'warning',
   app_install_failed: 'warning',
+  app_devices_behind: 'warning',
+  app_link_changed: 'critical',
   app_requested: 'request',
 }
 
@@ -135,6 +139,9 @@ export function sentence(n: Notification): string {
     case 'lock_key_kept': return `The recovery key of ${d} was not replaced after the unlock`
     case 'app_requested': return `Someone at ${d} asked for ${app}`
     case 'app_install_failed': return `${app} could not be installed on ${d}`
+    // About an app, not one device: the server's own words say how many and which.
+    case 'app_devices_behind': return `${app}: ${n.detail ?? 'devices are behind the current version'}`
+    case 'app_link_changed': return `${app}: ${n.detail ?? 'what its download link gives has changed'}`
   }
   // A kind a newer server knows and this page does not yet.
   return `${TYPE_LABELS[n.type] ?? n.type}: ${d}`

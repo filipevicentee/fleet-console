@@ -242,6 +242,7 @@ export async function deleteScripts(ids: number[]) {
 
 export type AppSettings = {
   name?: string; version?: string; install_args?: string; all_groups?: boolean; group_ids?: number[]; url?: string; remove_old?: boolean; allow_unsigned?: boolean
+  software_title_id?: number; fleet_updates?: boolean
 }
 
 // With a file: one upload (settings first, then the file). With only a link: the server downloads it to check it.
@@ -271,7 +272,13 @@ export async function removeAppFile(id: number) {
 
 export async function installApp(appId: number, hostId: number) {
   await api('POST', `/custom/apps/${appId}/install`, { host_id: hostId })
-  await refresh(['host', hostId], ['script_runs'])
+  await refresh(['host', hostId], ['script_runs'], ['apps'])
+}
+
+// Asks the vendor's server now, as the daily check does. Can take as long as the download.
+export async function checkAppLink(id: number) {
+  await api('POST', `/custom/apps/${id}/check_link`)
+  await refresh(['apps'])
 }
 
 // --- Notifications -----------------------------------------------------------

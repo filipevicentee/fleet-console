@@ -1,17 +1,94 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { FileUp, Pencil, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { FileUp, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { canEdit, useMe } from '../api/auth'
-import { useApps } from '../api/fleet'
+import { currentVersionText, useAppDevices, useApps, type AppDevice, type CatalogApp } from '../api/fleet'
+import Card from '../components/Card'
+import DataList, { type ColumnDef } from '../components/DataList'
 import Badge from '../components/Badge'
 import { Button } from '../components/Button'
 import { DetailHeader, DetailState, Facts, type Fact } from '../components/Detail'
-import { formatBytes, formatDateTime } from '../utils/format'
-import { deleteApps, removeAppFile } from '../api/actions'
-import { confirmAction } from '../utils/feedback'
+import { formatBytes, formatDateTime, formatRelative } from '../utils/format'
+import { checkAppLink, deleteApps, installApp, removeAppFile } from '../api/actions'
+import { confirmAction, runAction } from '../utils/feedback'
+import { PAGE_SIZES } from '../utils/pagination'
 
 const route = getRouteApi('/app-catalog/$id/')
 
 const KINDS: Record<string, string> = { msi: 'Windows Installer (.msi)', exe: 'Installer program (.exe)', msix: 'App package (.msix)', pkg: 'macOS package (.pkg)' }
+
+const linkClass = 'text-accent hover:underline'
+
+// Who has the app and on which version, from Fleet's software inventory.
+function Devices({ app, editable }: { app: CatalogApp; editable: boolean }) {
+  const navigate = useNavigate()
+  const devices = useAppDevices(app.id, app.software_title_id > 0)
+  const [page, setPage] = useState(1)
+  const [per, setPer] = useState<number>(PAGE_SIZES[0])
+  const all = devices.data ?? []
+  // Behind first: those are the ones to look at.
+  const sorted = [...all].sort((a, b) => Number(b.behind) - Number(a.behind))
+  const update = (d: AppDevice) =>
+    confirmAction({
+      title: `Update ${app.name} on ${d.name}?`,
+      description: `Fleet installs the current version (${currentVersionText(app)}) over ${d.version || 'what is there'}, when the device is online.`,
+      confirmLabel: 'Update',
+      run: () => installApp(app.id, d.host_id),
+      done: 'Update asked for.',
+    })
+  const columns: ColumnDef<AppDevice>[] = [
+    { key: 'name', label: 'Device', width: 'minmax(180px, 2fr)' },
+    { key: 'version', label: 'Installed', width: 'minmax(120px, 1fr)', render: (d) => d.version || '-' },
+    {
+      key: 'behind', label: 'Status', width: 'minmax(220px, 1.6fr)',
+      render: (d) =>
+        d.installing ? <Badge color="blue">Installing</Badge>
+        : d.behind ? <span className="flex items-center gap-2"><Badge color="yellow">Update available</Badge>{d.behind_since && <span className="text-xs text-text-3">since {formatRelative(d.behind_since)}</span>}</span>
+        : app.version_state === 'verified' ? <Badge color="green">Current</Badge>
+        : <span className="text-text-3">-</span>,
+      exportValue: (d) => (d.behind ? 'Update available' : ''),
+    },
+    {
+      key: 'update', label: '', width: '110px',
+      render: (d) =>
+        editable && d.behind && !d.installing ? (
+          <Button size="sm" variant="outlined" onClick={(e) => { e.stopPropagation(); update(d) }}>Update</Button>
+        ) : null,
+      exportValue: () => '',
+    },
+  ]
+  const versions = app.versions ?? []
+  return (
+    <Card title={app.devices_behind ? `Devices · ${app.devices_installed} installed, ${app.devices_behind} behind` : `Devices · ${app.devices_installed} installed`}>
+      {!app.software_title_id ? (
+        <span className="text-sm text-text-3">
+          Fleet has not found this app in its software list yet, so it cannot tell which devices have it. It looks again every few minutes; you can also pick the entry under Edit.
+        </span>
+      ) : (
+        <>
+          {versions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {versions.map((v) => (
+                <Badge key={v.version} color={v.behind ? 'yellow' : 'gray'}>{v.version || 'No version'}: {v.devices} {v.devices === 1 ? 'device' : 'devices'}</Badge>
+              ))}
+            </div>
+          )}
+          <DataList
+            rows={sorted.slice((page - 1) * per, page * per)}
+            columns={columns}
+            getId={(d) => d.host_id}
+            onRowClick={(d) => navigate({ to: '/devices/$id', params: { id: String(d.host_id) } })}
+            loading={devices.isPending}
+            emptyTitle={devices.error ? 'Could not load from Fleet' : 'No device reports this app'}
+            emptyDescription={devices.error?.message ?? 'Devices report their software about once an hour.'}
+            pagination={{ page, perPage: per, total: sorted.length, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } }}
+          />
+        </>
+      )}
+    </Card>
+  )
+}
 
 export default function AppPage() {
   const { id } = route.useParams()
@@ -28,7 +105,15 @@ export default function AppPage() {
   const facts: Fact[] = [
     ['Platform', app.platform === 'windows' ? 'Windows' : 'macOS'],
     ['Kind', KINDS[app.kind] ?? app.kind],
-    ['Version', app.version],
+    ['Current version', currentVersionText(app), app.version_state === 'not_verified' ? { tone: 'red' } : undefined],
+    ...(app.version && app.version !== app.current_version ? [['Version shown to people', app.version] as Fact] : []),
+    [
+      'Software it points to',
+      app.software_title_id
+        ? <Link to="/software/titles/$id" params={{ id: String(app.software_title_id) }} className={linkClass}>{app.software_title_name || 'Open'}{app.software_title_manual ? '' : ' (by name)'}</Link>
+        : 'Not found yet',
+    ],
+    ['Updates', app.fleet_updates ? 'Fleet updates it' : 'The app updates itself (warnings only)'],
     ['Offered to', groups],
     ['Installed from', app.url && app.has_file ? 'Link, then file' : app.url ? 'Link' : 'File'],
     ['Install options', app.install_args],
@@ -39,6 +124,9 @@ export default function AppPage() {
           ['Link signed by', app.url_signer],
           ['Link checked', app.link_checked_at ? formatDateTime(app.link_checked_at) : ''],
         ] as Fact[])
+      : []),
+    ...(app.link_check_problem
+      ? [['Link not verified', `${app.link_check_problem}.${app.link_rechecked_at ? ` Tried ${formatRelative(app.link_rechecked_at)}; Fleet tries again every day.` : ''}`, { wide: true, tone: 'red' }] as Fact]
       : []),
     ...(app.link_problem ? [['Link problem', app.link_problem, { wide: true, tone: 'red' }] as Fact] : []),
     ...(app.has_file
@@ -57,12 +145,21 @@ export default function AppPage() {
       <DetailHeader
         crumb={crumb}
         title={app.name}
-        badges={app.link_problem ? <Badge color="red">Link failed</Badge> : null}
+        badges={
+          <>
+            {app.link_problem && <Badge color="red">Link failed</Badge>}
+            {app.version_state === 'not_verified' && <Badge color="red">Not verified</Badge>}
+            {app.devices_behind > 0 && <Badge color="yellow">{app.devices_behind} {app.devices_behind === 1 ? 'device' : 'devices'} behind</Badge>}
+          </>
+        }
         actions={
           editable && (
             <>
               <Button size="sm" variant="outlined" icon={<Pencil />} onClick={edit}>Edit</Button>
               <Button size="sm" variant="outlined" icon={<FileUp />} onClick={edit}>{app.has_file ? 'Replace file' : 'Add file'}</Button>
+              {app.url && (
+                <Button size="sm" variant="outlined" icon={<RefreshCw />} onClick={() => runAction(() => checkAppLink(app.id), 'Link checked.')}>Check link now</Button>
+              )}
               {app.has_file && app.url && (
                 <Button
                   size="sm"
@@ -103,6 +200,7 @@ export default function AppPage() {
         }
       />
       <Facts items={facts} />
+      {app.version_state && <Devices app={app} editable={editable} />}
     </div>
   )
 }

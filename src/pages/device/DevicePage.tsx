@@ -4,7 +4,7 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
-  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostScriptActivities, useHostSoftware, useHostUsedBy,
+  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostApps, useHostScriptActivities, useHostSoftware, useHostUsedBy, currentVersionText,
   useLockStatus, useScriptResult, useScriptRuns, type HostDetails, type HostScriptActivity, type HostSoftware, type HostStatus,
 } from '../../api/fleet'
 import ActionMenu, { type MenuItem } from '../../components/ActionMenu'
@@ -23,6 +23,8 @@ import RefetchButton from './RefetchButton'
 import { resultOf, runStartedBy } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
+import { installApp } from '../../api/actions'
+import { confirmAction } from '../../utils/feedback'
 
 const route = getRouteApi('/devices/$id/')
 
@@ -87,6 +89,49 @@ function Policies({ host }: { host: HostDetails }) {
           ))}
         </ul>
       )}
+    </Card>
+  )
+}
+
+// The catalog's apps on this device: the version it has (Fleet's software inventory, about hourly)
+// against the current one. Behind is a warning; Update installs the current version.
+function Apps({ hostId, hostName, editable }: { hostId: number; hostName: string; editable: boolean }) {
+  const apps = useHostApps(hostId)
+  // Installed ones only: what the device could install is on its own App catalog page.
+  const list = (apps.data ?? []).filter((a) => a.installed || a.installing)
+  const behind = list.filter((a) => a.behind).length
+  if (apps.isPending || apps.error || list.length === 0) return null
+  return (
+    <Card title={behind ? `Catalog apps · ${behind} behind` : 'Catalog apps'} link={{ label: 'App catalog', to: '/app-catalog' }}>
+      <ul className="-mx-2 flex flex-col">
+        {list.map((a) => (
+          <li key={a.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm">
+            <Link to="/app-catalog/$id" params={{ id: String(a.id) }} className="min-w-0 flex-1 truncate text-text-1 hover:underline">{a.name}</Link>
+            <span className="shrink-0 text-text-3">{a.installed ? `Installed: ${a.installed_version || 'no version reported'}` : 'Not installed yet'}</span>
+            {a.installing ? <Badge color="blue">Installing</Badge>
+              : a.behind ? <Badge color="yellow">Update available (has {a.installed_version}, current {a.current_version})</Badge>
+              : a.version_state === 'verified' ? <Badge color="green">Current</Badge>
+              : <Badge>{currentVersionText(a)}</Badge>}
+            {editable && a.behind && !a.installing && (
+              <Button
+                size="sm"
+                variant="outlined"
+                onClick={() =>
+                  confirmAction({
+                    title: `Update ${a.name} on ${hostName}?`,
+                    description: `Fleet installs the current version (${a.current_version}) over ${a.installed_version}, when the device is online.`,
+                    confirmLabel: 'Update',
+                    run: () => installApp(a.id, hostId),
+                    done: 'Update asked for.',
+                  })
+                }
+              >
+                Update
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }
@@ -292,6 +337,7 @@ export default function DevicePage() {
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
           <Details host={device} />
           <Policies host={device} />
+          <Apps hostId={id} hostName={device.display_name || device.hostname} editable={editable} />
           <Runs hostId={id} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">

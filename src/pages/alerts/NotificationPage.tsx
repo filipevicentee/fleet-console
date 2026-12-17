@@ -73,7 +73,8 @@ export default function NotificationPage() {
     <span title="This device was deleted from Fleet">{n.host_name} (deleted)</span>
   )
   const facts: Fact[] = [
-    ['Device', device],
+    // An entry about an app as a whole names no device.
+    ...(n.host_id > 0 ? [['Device', device] as Fact] : []),
     ['When', <span title={formatDateTime(n.created_at)}>{formatDateTime(n.created_at)} · {formatRelative(n.created_at)}</span>],
     ['Status', n.needs_attention ? statusText(n) : 'For information'],
     ...(closed && n.closed_at ? [['Closed', formatDateTime(n.closed_at)] as Fact] : []),

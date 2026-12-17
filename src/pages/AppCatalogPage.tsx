@@ -3,7 +3,8 @@ import { ExternalLink, FileUp, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
-import { useApps } from '../api/fleet'
+import { currentVersionText, useApps } from '../api/fleet'
+import Badge from '../components/Badge'
 import { clientList } from '../utils/clientList'
 import { deleteApps } from '../api/actions'
 import { confirmAction } from '../utils/feedback'
@@ -28,13 +29,30 @@ export type CatalogApp = {
   size: number | null // bytes of the fallback file
   groups: string[] // offered to; empty = every device
   source: 'link' | 'link_file' | 'file'
+  installed: number // devices that have it, by Fleet's software inventory
+  behind: number // of those, on an older version than the current one
+  on_versions: string // "4.41.105: 12, 4.40.2: 3"
+  verified: boolean
 }
 
 const columns: ColumnDef<CatalogApp>[] = [
   { key: 'name', label: 'App', width: 'minmax(220px, 2fr)' },
   { key: 'platform', label: 'Platform', width: 'minmax(110px, 0.8fr)' },
-  { key: 'version', label: 'Version', width: 'minmax(110px, 0.8fr)' },
-  { key: 'size', label: 'Size', width: '100px', format: 'bytes' },
+  {
+    key: 'version', label: 'Current Version', width: 'minmax(130px, 0.9fr)',
+    render: (a) => (a.verified ? a.version : <span className="text-text-3">{a.version}</span>),
+  },
+  {
+    key: 'installed', label: 'Devices', width: 'minmax(170px, 1.2fr)',
+    render: (a) =>
+      a.installed === 0 ? <span className="text-text-3">-</span> : (
+        <span className="flex min-w-0 items-center gap-2" title={a.on_versions}>
+          <span className="truncate">{a.installed} installed</span>
+          {a.behind > 0 && <Badge color="yellow">{a.behind} behind</Badge>}
+        </span>
+      ),
+    exportValue: (a) => `${a.installed} installed, ${a.behind} behind (${a.on_versions})`,
+  },
   {
     key: 'groups',
     label: 'Offered To',
@@ -65,10 +83,14 @@ export default function AppCatalogPage() {
     id: a.id,
     name: a.name,
     platform: a.platform === 'windows' ? 'Windows' : 'macOS',
-    version: a.version || null,
+    version: currentVersionText(a),
+    verified: a.version_state === 'verified' || !a.version_state,
     size: a.has_file ? a.size : null,
     groups: a.all_groups ? [] : a.group_ids.map(groupName).filter((n): n is string => !!n),
     source: a.url && a.has_file ? 'link_file' : a.url ? 'link' : 'file',
+    installed: a.devices_installed ?? 0,
+    behind: a.devices_behind ?? 0,
+    on_versions: (a.versions ?? []).map((v) => `${v.version || 'no version'}: ${v.devices}`).join(', '),
   }))
   const { rows, total } = clientList(all, search, (a) => [a.name, ...a.groups])
 
