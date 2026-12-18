@@ -400,3 +400,25 @@ export async function downloadScript(id: number, name: string) {
   Object.assign(document.createElement('a'), { href: url, download: name }).click()
   URL.revokeObjectURL(url)
 }
+
+// Agent protection: the switch also adds or removes the built-in "keep MDM connected" profile.
+export async function setAgentProtection(enabled: boolean) {
+  await api('PUT', '/custom/agent_protection', { enabled })
+  await refresh(['agent_protection'], ['host'])
+}
+
+export async function uploadAgentInstaller(file: File) {
+  await api('POST', '/custom/agent_protection/installer', form([['file', file, file.name]]))
+  await refresh(['agent_protection'])
+}
+
+export async function removeAgentInstaller() {
+  await api('DELETE', '/custom/agent_protection/installer')
+  await refresh(['agent_protection'])
+}
+
+// For IT's own work on one device (taking the agent off, a reinstall).
+export async function pauseAgentProtection(hostId: number, paused: boolean) {
+  await api('PUT', `/custom/hosts/${hostId}/agent_protection`, { paused })
+  await refresh(['host', hostId, 'agent_protection'], ['agent_protection'], ['notifications'])
+}

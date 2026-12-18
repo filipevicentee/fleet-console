@@ -23,6 +23,7 @@ import RefetchButton from './RefetchButton'
 import { resultOf, runStartedBy } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
+import AgentProtectionCard from './AgentProtectionCard'
 import { installApp } from '../../api/actions'
 import { confirmAction } from '../../utils/feedback'
 
@@ -335,14 +336,15 @@ export default function DevicePage() {
       ) : (
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
-          <Details host={device} />
           <Policies host={device} />
+          <Details host={device} />
           <Apps hostId={id} hostName={device.display_name || device.hostname} editable={editable} />
           <Runs hostId={id} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
           <UsedBy hostId={id} editable={editable} onEdit={open('used_by')} />
           {windows && <RecoveryKeyCard hostId={id} canReveal={editable} onReplace={open('replace_key')} locked={lockLive} />}
+          {windows && <AgentProtectionCard hostId={id} hostName={device.display_name} editable={editable} />}
         </div>
       </div>
       )}

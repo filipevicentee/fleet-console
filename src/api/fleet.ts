@@ -435,3 +435,29 @@ export type FleetUserDetails = FleetUser & {
 }
 export const useUser = (id: number) =>
   useQuery({ queryKey: ['users', id], queryFn: async () => (await api<{ user: FleetUserDetails }>('GET', `/users/${id}`)).user })
+
+// Agent protection (Windows): our fork puts a removed agent back over MDM.
+export type AgentProtection = {
+  enabled: boolean
+  windows_mdm: boolean // false: Windows MDM is off on the server, nothing can be sent
+  can_store_files: boolean // false: the server has no folder for installer files
+  installer: { file_name: string; size: number; sha256: string; version: string; uploaded_by: string; uploaded_at: string } | null
+  watching: number
+  reinstalling: number
+  paused: number
+}
+export const useAgentProtection = () =>
+  useQuery({ queryKey: ['agent_protection'], queryFn: () => api<AgentProtection>('GET', '/custom/agent_protection'), staleTime: 0 })
+
+export type HostAgentProtection = {
+  applies: boolean
+  enabled: boolean
+  paused: boolean
+  paused_by?: string
+  state: 'ok' | 'watching' | 'reinstalling' | 'not_back'
+  attempts: number
+  mdm_seen_at: string | null
+  agent_seen_at: string | null
+}
+export const useHostAgentProtection = (hostId: number, enabled: boolean) =>
+  useQuery({ queryKey: ['host', hostId, 'agent_protection'], queryFn: () => api<HostAgentProtection>('GET', `/custom/hosts/${hostId}/agent_protection`), enabled, retry: false, staleTime: 0 })

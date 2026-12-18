@@ -1,4 +1,4 @@
-import { Archive, Building2, KeyRound, Settings2, ShieldCheck, Ticket, UsersRound, Webhook, type LucideIcon } from 'lucide-react'
+import { Archive, Building2, KeyRound, ShieldAlert, Settings2, ShieldCheck, Ticket, UsersRound, Webhook, type LucideIcon } from 'lucide-react'
 
 export type SettingsSection = {
   id: string // its address: /settings/<id>
@@ -15,6 +15,7 @@ export const settingsSections: SettingsSection[] = [
   { id: 'sso', title: 'Single sign-on', description: 'Sign in to Fleet with Google Workspace.', icon: KeyRound, access: 'admins' },
   { id: 'enroll-secrets', title: 'Enroll', description: 'Enroll secrets, the group each puts devices in, and the command that builds an installer.', icon: Ticket },
   { id: 'mdm', title: 'MDM', description: "Apple's push certificate and Windows MDM.", icon: ShieldCheck, access: 'admins' },
+  { id: 'agent-protection', title: 'Agent protection', description: 'Windows: put the agent back when someone removes it, and keep MDM connected.', icon: ShieldAlert },
   { id: 'webhooks', title: 'Webhooks', description: 'Alerts when devices go offline, and failing policies sent elsewhere.', icon: Webhook },
   { id: 'recovery-keys', title: 'Recovery key archive', description: 'BitLocker keys of devices deleted from Fleet.', icon: Archive, access: 'admins' },
   { id: 'advanced', title: 'Advanced', description: 'Removing old devices, live reports and activity clean-up.', icon: Settings2 },

@@ -5,6 +5,7 @@ import NewItemPage from '../components/NewItemPage'
 import PageLoading from '../components/PageLoading'
 import NotFound from '../components/NotFound'
 import AdvancedSettings from './settings/AdvancedSettings'
+import AgentProtectionSettings from './settings/AgentProtectionSettings'
 import MdmSettings from './settings/MdmSettings'
 import OrganizationSettings from './settings/OrganizationSettings'
 import SsoSettings from './settings/SsoSettings'
@@ -18,6 +19,7 @@ const FORMS: Record<string, ComponentType> = {
   organization: OrganizationSettings,
   sso: SsoSettings,
   mdm: MdmSettings,
+  'agent-protection': AgentProtectionSettings,
   webhooks: WebhookSettings,
   advanced: AdvancedSettings,
 }

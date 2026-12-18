@@ -26,6 +26,10 @@ export const TYPE_LABELS = {
   app_install_failed: 'App install failed',
   app_devices_behind: 'Devices behind on an app',
   app_link_changed: 'App link changed',
+  agent_removed: 'Agent removed',
+  agent_not_back: 'Agent not put back',
+  agent_back: 'Agent is back',
+  device_silent: 'Device silent',
 } as const
 
 export type NotificationType = keyof typeof TYPE_LABELS
@@ -81,6 +85,9 @@ const SEVERITY: Partial<Record<NotificationType, Severity>> = {
   app_install_failed: 'warning',
   app_devices_behind: 'warning',
   app_link_changed: 'critical',
+  agent_removed: 'critical',
+  agent_not_back: 'critical',
+  device_silent: 'warning',
   app_requested: 'request',
 }
 
@@ -142,6 +149,10 @@ export function sentence(n: Notification): string {
     // About an app, not one device: the server's own words say how many and which.
     case 'app_devices_behind': return `${app}: ${n.detail ?? 'devices are behind the current version'}`
     case 'app_link_changed': return `${app}: ${n.detail ?? 'what its download link gives has changed'}`
+    case 'agent_removed': return `The agent on ${d} has stopped reporting while MDM still checks in`
+    case 'agent_not_back': return `The agent on ${d} did not come back after its installer was sent`
+    case 'agent_back': return `The agent on ${d} reports again`
+    case 'device_silent': return `Nothing heard from ${d} for two weeks`
   }
   // A kind a newer server knows and this page does not yet.
   return `${TYPE_LABELS[n.type] ?? n.type}: ${d}`
