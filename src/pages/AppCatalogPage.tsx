@@ -28,12 +28,15 @@ export type CatalogApp = {
   version: string | null
   size: number | null // bytes of the fallback file
   groups: string[] // offered to; empty = every device
+  required: boolean
   source: 'link' | 'link_file' | 'file'
   installed: number // devices that have it, by Fleet's software inventory
   behind: number // of those, on an older version than the current one
   on_versions: string // "4.41.105: 12, 4.40.2: 3"
   verified: boolean
 }
+
+const offeredTo = (a: CatalogApp) => a.groups.join(', ') || 'Every device'
 
 const columns: ColumnDef<CatalogApp>[] = [
   { key: 'name', label: 'App', width: 'minmax(220px, 2fr)' },
@@ -57,8 +60,13 @@ const columns: ColumnDef<CatalogApp>[] = [
     key: 'groups',
     label: 'Offered To',
     width: 'minmax(160px, 1.4fr)',
-    render: (a) => (a.groups.length ? a.groups.join(', ') : 'Every device'),
-    exportValue: (a) => (a.groups.length ? a.groups.join(', ') : 'Every device'),
+    render: (a) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate">{offeredTo(a)}</span>
+        {a.required && <Badge color="blue">Required</Badge>}
+      </span>
+    ),
+    exportValue: (a) => `${offeredTo(a)}${a.required ? ' (required)' : ''}`,
   },
   {
     key: 'source',
@@ -87,6 +95,7 @@ export default function AppCatalogPage() {
     verified: a.version_state === 'verified' || !a.version_state,
     size: a.has_file ? a.size : null,
     groups: a.all_groups ? [] : a.group_ids.map(groupName).filter((n): n is string => !!n),
+    required: !!a.required,
     source: a.url && a.has_file ? 'link_file' : a.url ? 'link' : 'file',
     installed: a.devices_installed ?? 0,
     behind: a.devices_behind ?? 0,

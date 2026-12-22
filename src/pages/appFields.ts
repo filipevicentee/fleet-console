@@ -21,6 +21,10 @@ export const appFields: FieldDef[] = [
   { name: 'name', label: 'Name', input: 'text', maxLength: 100 },
   { name: 'version', label: 'Version', input: 'text', maxLength: 50 },
   {
+    name: 'description', label: 'Description', input: 'textarea', maxLength: 300, placeholder: 'What the app is for',
+    help: 'Shown to people in the App Catalog on their device.',
+  },
+  {
     name: 'install_args', label: 'Silent install options', input: 'text', maxLength: 500,
     help: 'For an .exe, e.g. /S or /quiet /norestart. An .msi always gets /qn /norestart.',
     showIf: (v) => !['msix', 'pkg'].includes(kindOf(v)),
@@ -35,6 +39,10 @@ export const appFields: FieldDef[] = [
   },
   { name: 'all_groups', label: 'Offer to all groups, and devices in no group', input: 'checkbox' },
   { name: 'groups', label: 'Offered to', input: 'multiselect', options: [], placeholder: 'Pick groups', required: true, showIf: (v) => !v.all_groups },
+  {
+    name: 'required', label: 'Required', input: 'checkbox',
+    help: 'Fleet installs it by itself on every device it is offered to that does not have it, and again if it goes missing.',
+  },
   {
     name: 'allow_unsigned', label: 'Allow a file without a vendor signature', input: 'checkbox', showIf: (v) => v.file instanceof File,
   },
@@ -71,9 +79,11 @@ export function appSettings(v: FormValues): AppSettings {
   if ('url' in v) s.url = String(v.url ?? '').trim()
   if (v.name?.trim()) s.name = v.name.trim()
   if (v.version?.trim()) s.version = v.version.trim()
+  if ('description' in v) s.description = String(v.description ?? '').trim()
   if ('install_args' in v) s.install_args = String(v.install_args ?? '').trim()
   if ('remove_old' in v) s.remove_old = !!v.remove_old
   if ('fleet_updates' in v) s.fleet_updates = !!v.fleet_updates
+  if ('required' in v) s.required = !!v.required
   if ('software_title_id' in v) s.software_title_id = Number(v.software_title_id) || 0
   s.all_groups = !!v.all_groups
   s.group_ids = v.all_groups ? [] : (v.groups ?? []).map(Number)

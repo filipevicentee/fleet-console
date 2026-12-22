@@ -39,9 +39,9 @@ export default function EditAppPage() {
           ],
         })}
         initial={{
-          id: app.id, kind: app.kind, url: app.url, name: app.name, version: app.version, install_args: app.install_args,
+          id: app.id, kind: app.kind, url: app.url, name: app.name, version: app.version, description: app.description ?? '', install_args: app.install_args,
           remove_old: app.remove_old ?? false, all_groups: app.all_groups, groups: app.group_ids,
-          fleet_updates: app.fleet_updates, software_title_id: app.software_title_manual ? app.software_title_id : 0,
+          fleet_updates: app.fleet_updates, required: app.required ?? false, software_title_id: app.software_title_manual ? app.software_title_id : 0,
         }}
         onSave={save}
         onDelete={() => deleteApps([app.id])}

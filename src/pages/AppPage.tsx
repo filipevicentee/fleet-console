@@ -115,8 +115,10 @@ export default function AppPage() {
     ],
     ['Updates', app.fleet_updates ? 'Fleet updates it' : 'The app updates itself (warnings only)'],
     ['Offered to', groups],
+    ['Required', app.required ? 'Yes, Fleet installs it where it is missing' : 'No'],
     ['Installed from', app.url && app.has_file ? 'Link, then file' : app.url ? 'Link' : 'File'],
     ['Install options', app.install_args],
+    ...(app.description ? [['Description', app.description, { wide: true }] as Fact] : []),
     // IT's own text, shown to read and copy.
     ...(app.url
       ? ([
@@ -147,6 +149,7 @@ export default function AppPage() {
         title={app.name}
         badges={
           <>
+            {app.required && <Badge color="blue">Required</Badge>}
             {app.link_problem && <Badge color="red">Link failed</Badge>}
             {app.version_state === 'not_verified' && <Badge color="red">Not verified</Badge>}
             {app.devices_behind > 0 && <Badge color="yellow">{app.devices_behind} {app.devices_behind === 1 ? 'device' : 'devices'} behind</Badge>}

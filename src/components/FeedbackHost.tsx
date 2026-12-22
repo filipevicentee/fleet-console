@@ -19,7 +19,7 @@ export function FeedbackHost() {
         {list.map((t) => (
           <div key={t.id} role={t.error ? 'alert' : 'status'} className="pointer-events-auto flex items-start gap-3 rounded-xl border border-border bg-bg p-3 text-sm text-text-1 shadow-md">
             {t.error ? <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" strokeWidth={1.5} /> : <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-600" strokeWidth={1.5} />}
-            <span className="min-w-0 flex-1 break-words">{t.text}</span>
+            <span className="min-w-0 flex-1 wrap-break-word">{t.text}</span>
             <button type="button" aria-label="Close" onClick={() => setToasts(currentToasts().filter((x) => x.id !== t.id))} className="cursor-pointer text-text-3 hover:text-text-1">
               <X className="size-4" strokeWidth={1.5} />
             </button>

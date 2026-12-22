@@ -98,8 +98,8 @@ function Policies({ host }: { host: HostDetails }) {
 // against the current one. Behind is a warning; Update installs the current version.
 function Apps({ hostId, hostName, editable }: { hostId: number; hostName: string; editable: boolean }) {
   const apps = useHostApps(hostId)
-  // Installed ones only: what the device could install is on its own App catalog page.
-  const list = (apps.data ?? []).filter((a) => a.installed || a.installing)
+  // Installed and required ones: what else the device could install is on its own App catalog page.
+  const list = (apps.data ?? []).filter((a) => a.installed || a.installing || (a.required && a.offered))
   const behind = list.filter((a) => a.behind).length
   if (apps.isPending || apps.error || list.length === 0) return null
   return (
@@ -108,9 +108,11 @@ function Apps({ hostId, hostName, editable }: { hostId: number; hostName: string
         {list.map((a) => (
           <li key={a.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm">
             <Link to="/app-catalog/$id" params={{ id: String(a.id) }} className="min-w-0 flex-1 truncate text-text-1 hover:underline">{a.name}</Link>
-            <span className="shrink-0 text-text-3">{a.installed ? `Installed: ${a.installed_version || 'no version reported'}` : 'Not installed yet'}</span>
+            <span className="shrink-0 text-text-3">{a.installed ? `Installed: ${a.installed_version || 'no version reported'}` : a.installing ? 'Not installed yet' : 'Not reported by the device'}</span>
+            {a.required && a.offered && <Badge>Required</Badge>}
             {a.installing ? <Badge color="blue">Installing</Badge>
               : a.behind ? <Badge color="yellow">Update available (has {a.installed_version}, current {a.current_version})</Badge>
+              : !a.installed ? null
               : a.version_state === 'verified' ? <Badge color="green">Current</Badge>
               : <Badge>{currentVersionText(a)}</Badge>}
             {editable && a.behind && !a.installing && (

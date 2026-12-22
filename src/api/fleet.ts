@@ -250,12 +250,12 @@ export type CatalogApp = {
   id: number; name: string; platform: 'windows' | 'darwin'; kind: string; version: string; file_name: string; size: number
   all_groups: boolean; group_ids: number[]; url: string; has_file: boolean; link_problem?: string
   sha256: string; install_args: string; signer: string; url_signer: string; uploaded_by: string; uploaded_at: string
-  link_checked_at?: string; link_problem_at?: string; remove_old?: boolean
+  link_checked_at?: string; link_problem_at?: string; remove_old?: boolean; description?: string
   // Versions. current_version is empty unless version_state is 'verified': 'not_verified' = the link could not be
   // checked, 'unknown' = the installer names no version.
   software_title_id: number; software_title_manual: boolean; software_title_name: string
   current_version: string; version_state: 'verified' | 'not_verified' | 'unknown'
-  link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean
+  link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean; required?: boolean
   versions: { version: string; devices: number; behind: boolean }[] | null; devices_installed: number; devices_behind: number
 }
 export const useApps = () =>
@@ -274,7 +274,7 @@ export const useAppDevices = (appId: number, enabled = true) =>
 // The catalog's apps one device is offered or has.
 export type HostApp = {
   id: number; name: string; current_version: string; version_state: CatalogApp['version_state']; installed_version: string
-  installed: boolean; behind: boolean; offered: boolean; fleet_updates: boolean; installing: boolean
+  installed: boolean; behind: boolean; offered: boolean; fleet_updates: boolean; required?: boolean; installing: boolean
 }
 export const useHostApps = (hostId: number) =>
   useQuery({ queryKey: ['host', hostId, 'apps'], queryFn: async () => (await api<{ apps: HostApp[] | null }>('GET', `/custom/hosts/${hostId}/apps`)).apps ?? [] })
