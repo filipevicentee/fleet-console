@@ -35,7 +35,8 @@ export default function GroupPage() {
   const { data: me } = useMe()
   const group = useGroup(Number(id))
   const policies = usePolicies()
-  const secrets = useEnrollSecrets()
+  const editable = canEdit(me)
+  const secrets = useEnrollSecrets(editable)
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
   const [adding, setAdding] = useState(false)
@@ -46,7 +47,6 @@ export default function GroupPage() {
   const hosts = g.hosts ?? []
   const groupPolicies = (policies.data ?? []).filter((p) => (g.policy_ids ?? []).includes(p.id))
   const secret = secrets.data?.find((s) => s.group_id === g.id)
-  const editable = canEdit(me)
 
   return (
     <div className="flex flex-col gap-4 p-6">
@@ -81,7 +81,7 @@ export default function GroupPage() {
         items={[
           ['Devices', g.host_count],
           ['Policies', g.policy_count],
-          ['Enroll secret', secret ? `Linked (${secret.secret.slice(0, 6)}…)` : 'None'],
+          ['Enroll secret', secret ? `Linked (${secret.secret.slice(0, 6)}…)` : g.has_enroll_secret ? 'Linked' : 'None'],
           ['Description', g.description, { wide: true }],
         ]}
       />

@@ -29,6 +29,7 @@ export type CatalogApp = {
   size: number | null // bytes of the fallback file
   groups: string[] // offered to; empty = every device
   required: boolean
+  hidden: boolean
   source: 'link' | 'link_file' | 'file'
   installed: number // devices that have it, by Fleet's software inventory
   behind: number // of those, on an older version than the current one
@@ -64,9 +65,10 @@ const columns: ColumnDef<CatalogApp>[] = [
       <span className="flex min-w-0 items-center gap-2">
         <span className="truncate">{offeredTo(a)}</span>
         {a.required && <Badge color="blue">Required</Badge>}
+        {a.hidden && <Badge>Hidden</Badge>}
       </span>
     ),
-    exportValue: (a) => `${offeredTo(a)}${a.required ? ' (required)' : ''}`,
+    exportValue: (a) => `${offeredTo(a)}${a.required ? ' (required)' : ''}${a.hidden ? ' (hidden on devices)' : ''}`,
   },
   {
     key: 'source',
@@ -96,6 +98,7 @@ export default function AppCatalogPage() {
     size: a.has_file ? a.size : null,
     groups: a.all_groups ? [] : a.group_ids.map(groupName).filter((n): n is string => !!n),
     required: !!a.required,
+    hidden: !!a.hidden,
     source: a.url && a.has_file ? 'link_file' : a.url ? 'link' : 'file',
     installed: a.devices_installed ?? 0,
     behind: a.devices_behind ?? 0,

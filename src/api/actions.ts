@@ -242,7 +242,7 @@ export async function deleteScripts(ids: number[]) {
 
 export type AppSettings = {
   name?: string; version?: string; install_args?: string; all_groups?: boolean; group_ids?: number[]; url?: string; remove_old?: boolean; allow_unsigned?: boolean
-  software_title_id?: number; fleet_updates?: boolean; required?: boolean; description?: string
+  software_title_id?: number; fleet_updates?: boolean; required?: boolean; hidden?: boolean; description?: string
 }
 
 // With a file: one upload (settings first, then the file). With only a link: the server downloads it to check it.

@@ -103,11 +103,15 @@ function Apps({ hostId, hostName, editable }: { hostId: number; hostName: string
   const behind = list.filter((a) => a.behind).length
   if (apps.isPending || apps.error || list.length === 0) return null
   return (
-    <Card title={behind ? `Catalog apps · ${behind} behind` : 'Catalog apps'} link={{ label: 'App catalog', to: '/app-catalog' }}>
+    <Card title={behind ? `Catalog apps · ${behind} behind` : 'Catalog apps'} link={editable ? { label: 'App catalog', to: '/app-catalog' } : undefined}>
       <ul className="-mx-2 flex flex-col">
         {list.map((a) => (
           <li key={a.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm">
-            <Link to="/app-catalog/$id" params={{ id: String(a.id) }} className="min-w-0 flex-1 truncate text-text-1 hover:underline">{a.name}</Link>
+            {editable ? (
+              <Link to="/app-catalog/$id" params={{ id: String(a.id) }} className="min-w-0 flex-1 truncate text-text-1 hover:underline">{a.name}</Link>
+            ) : (
+              <span className="min-w-0 flex-1 truncate text-text-1">{a.name}</span>
+            )}
             <span className="shrink-0 text-text-3">{a.installed ? `Installed: ${a.installed_version || 'no version reported'}` : a.installing ? 'Not installed yet' : 'Not reported by the device'}</span>
             {a.required && a.offered && <Badge>Required</Badge>}
             {a.installing ? <Badge color="blue">Installing</Badge>
@@ -310,18 +314,20 @@ export default function DevicePage() {
             {groupName ?? 'No group'} · last seen <span title={formatDateTime(device.seen_time)}>{formatRelative(device.seen_time)}</span>
           </div>
         </div>
-        {editable && (
-          <div className="flex gap-2">
+        <div className="flex gap-2">
+          {editable && (
             <Button variant="outlined" size="sm" icon={<Pencil />} onClick={() => navigate({ to: '/devices/$id/edit', params: { id: idParam } })}>
               Edit
             </Button>
-            <RefetchButton host={device} />
+          )}
+          <RefetchButton host={device} />
+          {editable && (
             <ActionMenu items={actions} label="Actions" className="flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-sm text-white transition hover:bg-accent-hover">
               Actions
               <ChevronDown className="size-4" strokeWidth={1.5} />
             </ActionMenu>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="w-72">

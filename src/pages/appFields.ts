@@ -44,6 +44,10 @@ export const appFields: FieldDef[] = [
     help: 'Fleet installs it by itself on every device it is offered to that does not have it, and again if it goes missing.',
   },
   {
+    name: 'hidden', label: 'Hide on devices', input: 'checkbox',
+    help: 'People do not see it in the App Catalog on their device. Fleet still installs and updates it as set here.',
+  },
+  {
     name: 'allow_unsigned', label: 'Allow a file without a vendor signature', input: 'checkbox', showIf: (v) => v.file instanceof File,
   },
 ]
@@ -84,6 +88,7 @@ export function appSettings(v: FormValues): AppSettings {
   if ('remove_old' in v) s.remove_old = !!v.remove_old
   if ('fleet_updates' in v) s.fleet_updates = !!v.fleet_updates
   if ('required' in v) s.required = !!v.required
+  if ('hidden' in v) s.hidden = !!v.hidden
   if ('software_title_id' in v) s.software_title_id = Number(v.software_title_id) || 0
   s.all_groups = !!v.all_groups
   s.group_ids = v.all_groups ? [] : (v.groups ?? []).map(Number)

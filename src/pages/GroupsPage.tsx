@@ -3,6 +3,7 @@ import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { canEdit, useMe } from '../api/auth'
 import { useGroups } from '../api/fleet'
 import { clientList } from '../utils/clientList'
 import { deleteGroup } from '../api/actions'
@@ -51,6 +52,7 @@ export default function GroupsPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const editable = canEdit(useMe().data)
 
   const groups = useGroups()
   const all: Group[] = (groups.data ?? []).map((g) => ({ id: g.id, name: g.name, devices: g.host_count, policies: g.policy_count, enroll_secret_linked: !!g.has_enroll_secret }))
@@ -59,7 +61,8 @@ export default function GroupsPage() {
   return (
     <ListPage
       title="Groups"
-      add={{ label: 'Add Group', onClick: () => navigate({ to: '/groups/new' }) }}
+      add={editable ? { label: 'Add Group', onClick: () => navigate({ to: '/groups/new' }) } : undefined}
+      selectable={editable}
       exportName="groups.csv"
       search={search}
       setSearch={setSearch}
@@ -73,10 +76,14 @@ export default function GroupsPage() {
       onRowClick={(r) => navigate({ to: '/groups/$id', params: { id: String(r.id) } })}
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/groups/$id', params: { id: String(r.id) } }) },
-        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/groups/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) },
+        ...(editable
+          ? [
+              { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/groups/$id/edit', params: { id: String(r.id) } }) },
+              { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) },
+            ]
+          : []),
       ]}
-      bulkActions={(sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }]}
+      bulkActions={editable ? (sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }] : undefined}
     />
   )
 }

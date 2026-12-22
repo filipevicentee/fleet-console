@@ -12,6 +12,8 @@ const router = createRouter({ routeTree })
 // A token Fleet no longer accepts (expired, signed out elsewhere) sends the user to sign in again.
 handleUnauthorized(() => {
   queryClient.clear()
+  // A page asks Fleet several things at once: the first refusal already went to the sign-in page.
+  if (router.state.location.pathname === '/login') return
   const here = router.state.location.href
   router.navigate({ to: '/login', search: { redirect: here } })
 })

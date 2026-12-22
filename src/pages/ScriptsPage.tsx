@@ -3,6 +3,7 @@ import { Download, ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { canEdit, useMe } from '../api/auth'
 import { useScripts } from '../api/fleet'
 import { clientList } from '../utils/clientList'
 import { deleteScripts, downloadScript } from '../api/actions'
@@ -39,6 +40,7 @@ export default function ScriptsPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const editable = canEdit(useMe().data)
 
   const scripts = useScripts()
   const all: Script[] = (scripts.data ?? []).map((s) => ({ ...s, platform: s.name.endsWith('.ps1') ? 'Windows' : 'macOS' }))
@@ -47,7 +49,8 @@ export default function ScriptsPage() {
   return (
     <ListPage
       title="Scripts"
-      add={{ label: 'Add Script', onClick: () => navigate({ to: '/scripts/new' }) }}
+      add={editable ? { label: 'Add Script', onClick: () => navigate({ to: '/scripts/new' }) } : undefined}
+      selectable={editable}
       exportName="scripts.csv"
       search={search}
       setSearch={setSearch}
@@ -61,11 +64,11 @@ export default function ScriptsPage() {
       onRowClick={(r) => navigate({ to: '/scripts/$id', params: { id: String(r.id) } })}
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/scripts/$id', params: { id: String(r.id) } }) },
-        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/scripts/$id/edit', params: { id: String(r.id) } }) },
+        ...(editable ? [{ label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/scripts/$id/edit', params: { id: String(r.id) } }) }] : []),
         { label: 'Download', icon: Download, onSelect: () => runAction(() => downloadScript(r.id, r.name)) },
-        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) },
+        ...(editable ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) }] : []),
       ]}
-      bulkActions={(sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }]}
+      bulkActions={editable ? (sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }] : undefined}
     />
   )
 }

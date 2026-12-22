@@ -59,21 +59,19 @@ export default function RecoveryKeyCard({ hostId, canReveal, onReplace, locked }
             {keys.length > 1 && ' · being replaced'}
           </div>
           {error && <span className="text-sm text-destructive">{error}</span>}
-          <div className="flex flex-wrap gap-2">
-            {canReveal && (
+          {canReveal && (
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outlined" icon={revealed ? <EyeOff /> : <Eye />} isLoading={busy} onClick={revealed ? () => setRevealed(null) : show}>
                 {revealed ? 'Hide key' : 'Show key'}
               </Button>
-            )}
-            <Button size="sm" variant="outlined" icon={<Copy />} disabled={!revealed} onClick={() => revealed && navigator.clipboard.writeText(revealed)}>
-              Copy key
-            </Button>
-            {canReveal && (
+              <Button size="sm" variant="outlined" icon={<Copy />} disabled={!revealed} onClick={() => revealed && navigator.clipboard.writeText(revealed)}>
+                Copy key
+              </Button>
               <Button size="sm" variant="outlined" icon={<RefreshCw />} disabled={status.data?.busy || locked} onClick={onReplace}>
                 Replace key
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-text-3">

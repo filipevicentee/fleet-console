@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ModalPresence } from '../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { ExternalLink, Network, Pencil, RefreshCw } from 'lucide-react'
+import { canEdit, useMe } from '../api/auth'
 import { platformLabel, useGroupAssignments, useGroups, useHosts, usedBy, type Host } from '../api/fleet'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
@@ -37,6 +38,7 @@ export default function DevicesPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const editable = canEdit(useMe().data)
 
   const hosts = useHosts(search)
   const [moving, setMoving] = useState<number[] | null>(null)
@@ -67,12 +69,17 @@ export default function DevicesPage() {
       emptyHint="Devices show here once they enroll."
       rowActions={(d) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => openDevice(d) },
-        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/devices/$id/edit', params: { id: String(d.id) } }) },
-        { label: 'Change group', icon: Network, onSelect: () => setMoving([d.id]) },
+        ...(editable
+          ? [
+              { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/devices/$id/edit', params: { id: String(d.id) } }) },
+              { label: 'Change group', icon: Network, onSelect: () => setMoving([d.id]) },
+            ]
+          : []),
+        // Fleet lets observers ask for fresh details too.
         { label: 'Refetch', icon: RefreshCw, onSelect: () => refetch([d.id]) },
       ]}
       bulkActions={(sel) => [
-        { label: 'Change group', icon: Network, onSelect: () => setMoving(sel.map((d) => d.id)) },
+        ...(editable ? [{ label: 'Change group', icon: Network, onSelect: () => setMoving(sel.map((d) => d.id)) }] : []),
         { label: 'Refetch', icon: RefreshCw, onSelect: () => refetch(sel.map((d) => d.id)) },
       ]}
     />

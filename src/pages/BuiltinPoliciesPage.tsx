@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { setBuiltinSet } from '../api/actions'
 import { platformLabel, useBuiltinSets, type BuiltinSet } from '../api/fleet'
+import Badge from '../components/Badge'
 import Card from '../components/Card'
 import NewItemPage from '../components/NewItemPage'
 import PageLoading from '../components/PageLoading'
@@ -37,7 +38,9 @@ export default function BuiltinPoliciesPage() {
       ) : (
         <div className="flex flex-col gap-4">
           {sets.map((set) => (
-            <Card key={set.key} title={set.name} controls={<Toggle checked={set.enabled} disabled={!canEdit} onChange={(on) => ask(set, on)} label={set.enabled ? 'On' : 'Off'} />}>
+            <Card key={set.key} title={set.name} controls={
+              canEdit ? <Toggle checked={set.enabled} onChange={(on) => ask(set, on)} label={set.enabled ? 'On' : 'Off'} /> : <Badge color={set.enabled ? 'green' : 'gray'}>{set.enabled ? 'On' : 'Off'}</Badge>
+            }>
               <div className="flex flex-col gap-3">
                 {set.description && <p className="text-sm text-text-2">{set.description}</p>}
                 <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">

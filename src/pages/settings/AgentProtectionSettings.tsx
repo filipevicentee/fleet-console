@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Trash2, Upload } from 'lucide-react'
 import { removeAgentInstaller, setAgentProtection, uploadAgentInstaller } from '../../api/actions'
-import { isAdmin, useMe } from '../../api/auth'
 import { useAgentProtection } from '../../api/fleet'
 import { Button } from '../../components/Button'
 import Card from '../../components/Card'
@@ -15,7 +14,6 @@ import { formatBytes, formatDateTime } from '../../utils/format'
 // Our fork, Windows only: a device that still checks in over MDM while its agent is silent gets
 // the agent installer again, over MDM. A built-in profile takes "Disconnect" away in Settings.
 export default function AgentProtectionSettings() {
-  const { data: me } = useMe()
   const q = useAgentProtection()
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,7 +23,6 @@ export default function AgentProtectionSettings() {
     return <div className="rounded-2xl border border-border p-6 text-sm text-destructive">Could not load from Fleet: {q.error?.message ?? 'no answer'}</div>
   }
   const p = q.data
-  const admin = isAdmin(me)
   const inst = p.installer
 
   const ask = (on: boolean) =>
@@ -51,12 +48,11 @@ export default function AgentProtectionSettings() {
 
   return (
     <>
-      <Card title="Agent protection (Windows)" controls={<Toggle checked={p.enabled} disabled={!admin} onChange={ask} label={p.enabled ? 'On' : 'Off'} />}>
+      <Card title="Agent protection (Windows)" controls={<Toggle checked={p.enabled} onChange={ask} label={p.enabled ? 'On' : 'Off'} />}>
         <div className="flex flex-col gap-2 text-sm text-text-2">
           <p>Someone with administrator rights who removes both the agent and MDM is not stopped: then only the alerts tell you.</p>
           {!p.windows_mdm && <p className="text-destructive">Windows MDM is off on this server (Settings &gt; MDM): nothing can be sent to devices.</p>}
           {p.enabled && !inst && <p className="text-destructive">No agent installer is kept on the server: you get the alert, but nothing is put back.</p>}
-          {!admin && <p className="text-text-3">Only an admin can change this.</p>}
         </div>
       </Card>
 
@@ -74,7 +70,7 @@ export default function AgentProtectionSettings() {
       <Card
         title="Agent installer"
         controls={
-          admin && inst ? (
+          inst ? (
             <Button
               variant="outlined"
               size="sm"
@@ -108,7 +104,7 @@ export default function AgentProtectionSettings() {
             <p>None yet.</p>
           )}
           {!p.can_store_files && <p className="text-destructive">The server has no folder for installer files (CUSTOM_APP_CATALOG_DIR is not set).</p>}
-          {admin && p.can_store_files && (
+          {p.can_store_files && (
             <div className="flex flex-col gap-3">
               <FileInput id="agent-installer" file={file} accept=".msi" placeholder="Choose the agent installer (.msi)" disabled={busy} onChange={setFile} />
               <div>

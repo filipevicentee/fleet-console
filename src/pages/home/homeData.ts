@@ -1,16 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
+import { canEdit, isAdmin, useMe } from '../../api/auth'
 import { api, withQuery } from '../../api/client'
 import { useApnsDaysLeft, useAutomation, useConfig, useHostSummary, useNotifications, usePolicies, type Host } from '../../api/fleet'
 
 const DAY = 24 * 60 * 60_000
 
-export type Banner = { id: string; text: string; link: { label: string; to: string; search?: Record<string, unknown> } }
+export type Banner = { id: string; text: string; link?: { label: string; to: string; search?: Record<string, unknown> } }
 
 // Things that stop features from working, worth a banner above everything else.
 export function useBanners(): Banner[] {
+  const { data: me } = useMe()
   const config = useConfig()
   const appleOn = !!(config.data?.mdm as { enabled_and_configured?: boolean } | undefined)?.enabled_and_configured
-  const apns = useApnsDaysLeft(appleOn)
+  // Fleet tells only admins about the certificate, and only they can renew it.
+  const apns = useApnsDaysLeft(appleOn && isAdmin(me))
   const automation = useAutomation()
   const banners: Banner[] = []
   if (apns.data !== undefined) {
@@ -23,7 +26,7 @@ export function useBanners(): Banner[] {
       })
   }
   if (automation.data && !automation.data.enabled)
-    banners.push({ id: 'automation', text: 'Automatic script runs are off: failing policies only notify.', link: { label: 'Turn on', to: '/alerts', search: { tab: 'runs' } } })
+    banners.push({ id: 'automation', text: 'Automatic script runs are off: failing policies only notify.', link: canEdit(me) ? { label: 'Turn on', to: '/alerts', search: { tab: 'runs' } } : undefined })
   return banners
 }
 

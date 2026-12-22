@@ -92,6 +92,7 @@ export default function AlertsPage() {
   const show = search.show ?? 'attention'
   const automation = useAutomation()
   const automatic = automation.data?.enabled ?? false
+  const automaticText = automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'
   const runs = useScriptRuns()
   const notifications = useNotifications(show, search.type)
   const [installFor, setInstallFor] = useState<Notification | null>(null)
@@ -131,21 +132,26 @@ export default function AlertsPage() {
                 />
               </div>
             </div>
-            <Toggle
-              checked={automatic}
-              disabled={!editable || automation.isPending}
-              onChange={(on) =>
-                confirmAction({
-                  title: on ? 'Turn automatic script runs on?' : 'Turn automatic script runs off?',
-                  description: on
-                    ? 'Policies set to run a script on failure start running it on failing devices again.'
-                    : 'No policy runs a script by itself until this is turned on again. Notifications still come.',
-                  confirmLabel: on ? 'Turn on' : 'Turn off',
-                  run: () => setAutomationEnabled(on),
-                  done: on ? 'Automatic script runs are on.' : 'Automatic script runs are off.',
-                })
-              }
-              label={automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'} />
+            {editable ? (
+              <Toggle
+                checked={automatic}
+                disabled={automation.isPending}
+                onChange={(on) =>
+                  confirmAction({
+                    title: on ? 'Turn automatic script runs on?' : 'Turn automatic script runs off?',
+                    description: on
+                      ? 'Policies set to run a script on failure start running it on failing devices again.'
+                      : 'No policy runs a script by itself until this is turned on again. Notifications still come.',
+                    confirmLabel: on ? 'Turn on' : 'Turn off',
+                    run: () => setAutomationEnabled(on),
+                    done: on ? 'Automatic script runs are on.' : 'Automatic script runs are off.',
+                  })
+                }
+                label={automaticText}
+              />
+            ) : (
+              automation.data && <Badge color={automatic ? 'green' : 'gray'}>{automaticText}</Badge>
+            )}
           </div>
         }
         selectable={false}
@@ -198,6 +204,7 @@ export default function AlertsPage() {
           </div>
         </div>
       }
+      selectable={editable}
       exportName="notifications.csv"
       search={search}
       setSearch={setSearch}

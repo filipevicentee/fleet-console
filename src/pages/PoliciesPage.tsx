@@ -3,6 +3,7 @@ import { ExternalLink, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { ListSearch } from '../utils/listSearch'
+import { canEdit, useMe } from '../api/auth'
 import { platformLabel, useAutomation, useGroupAssignments, useGroups, usePolicies, useBuiltinPolicyIds } from '../api/fleet'
 import { clientList } from '../utils/clientList'
 import { deletePolicies } from '../api/actions'
@@ -70,6 +71,7 @@ export default function PoliciesPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const editable = canEdit(useMe().data)
 
   const policies = usePolicies()
   const groups = useGroups()
@@ -94,7 +96,8 @@ export default function PoliciesPage() {
     <ListPage
       title="Policies"
       link={{ label: 'Built-in policies', icon: <ShieldCheck />, onClick: () => navigate({ to: '/policies/built-in' }) }}
-      add={{ label: 'Add Policy', onClick: () => navigate({ to: '/policies/new' }) }}
+      add={editable ? { label: 'Add Policy', onClick: () => navigate({ to: '/policies/new' }) } : undefined}
+      selectable={editable}
       exportName="policies.csv"
       search={search}
       setSearch={setSearch}
@@ -108,14 +111,18 @@ export default function PoliciesPage() {
       onRowClick={(r) => navigate({ to: '/policies/$id', params: { id: String(r.id) } })}
       rowActions={(r) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/policies/$id', params: { id: String(r.id) } }) },
-        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/policies/$id/edit', params: { id: String(r.id) } }) },
+        ...(editable ? [{ label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/policies/$id/edit', params: { id: String(r.id) } }) }] : []),
         // Built-in policies are not deleted here: they go when their set is turned off.
-        ...(r.builtin ? [] : [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) }]),
+        ...(editable && !r.builtin ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete([r]) }] : []),
       ]}
-      bulkActions={(sel) => {
-        const own = sel.filter((p) => !p.builtin)
-        return own.length ? [{ label: own.length < sel.length ? `Delete ${own.length} (not built-in)` : 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(own) }] : []
-      }}
+      bulkActions={
+        editable
+          ? (sel) => {
+              const own = sel.filter((p) => !p.builtin)
+              return own.length ? [{ label: own.length < sel.length ? `Delete ${own.length} (not built-in)` : 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(own) }] : []
+            }
+          : undefined
+      }
     />
   )
 }

@@ -24,9 +24,11 @@ function Banners() {
     <div key={b.id} role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950 dark:text-yellow-200">
       <TriangleAlert className="size-5 shrink-0" strokeWidth={1.5} />
       <span className="min-w-0 flex-1">{b.text}</span>
-      <Link to={b.link.to} search={b.link.search} className="rounded-lg border border-yellow-300 px-3 py-1 transition hover:bg-yellow-100 dark:border-yellow-800 dark:hover:bg-yellow-900">
-        {b.link.label}
-      </Link>
+      {b.link && (
+        <Link to={b.link.to} search={b.link.search} className="rounded-lg border border-yellow-300 px-3 py-1 transition hover:bg-yellow-100 dark:border-yellow-800 dark:hover:bg-yellow-900">
+          {b.link.label}
+        </Link>
+      )}
     </div>
   ))
 }
@@ -161,11 +163,11 @@ function Security() {
   )
 }
 
-function NotSeen() {
+function NotSeen({ className }: { className: string }) {
   const q = useNotSeen()
   const devices = (q.data ?? []).slice(0, 5)
   return (
-    <Card title="Not seen for 7+ days" link={{ label: 'Devices', to: '/devices' }} className="lg:col-span-7">
+    <Card title="Not seen for 7+ days" link={{ label: 'Devices', to: '/devices' }} className={className}>
       {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : devices.length === 0 && empty('Every device reported in the last 7 days.')}
       <ul className="-mx-2 flex flex-col">
         {devices.map((d) => (
@@ -210,6 +212,7 @@ function QuickActions() {
 }
 
 export default function HomePage() {
+  const editable = canEdit(useMe().data)
   return (
     <div className="flex flex-col gap-4 p-6">
       <h1 className="text-xl text-text-1">Home</h1>
@@ -220,8 +223,8 @@ export default function HomePage() {
         <AppRequests />
         <OnlineChart className="lg:col-span-7" />
         <Security />
-        <NotSeen />
-        <QuickActions />
+        <NotSeen className={editable ? 'lg:col-span-7' : 'lg:col-span-12'} />
+        {editable && <QuickActions />}
       </div>
     </div>
   )

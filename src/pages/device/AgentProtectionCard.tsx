@@ -20,7 +20,7 @@ export default function AgentProtectionCard({ hostId, hostName, editable }: { ho
   // An older server has no such answer: no card.
   if (!p || !p.applies) return null
 
-  const state = !p.enabled ? { label: 'Off', color: 'gray' as const, text: 'Agent protection is off (Settings > Agent protection).' }
+  const state = !p.enabled ? { label: 'Off', color: 'gray' as const, text: 'Agent protection is off. An admin turns it on under Settings > Agent protection.' }
     : p.paused ? { label: 'Paused', color: 'gray' as const, text: `Paused${p.paused_by ? ` by ${p.paused_by}` : ''}: a removed agent is not put back on this device.` }
     : STATE[p.state]
 

@@ -236,8 +236,8 @@ export const useGroupAssignments = () =>
   useQuery({ queryKey: ['groups', 'assignments'], queryFn: () => api<GroupAssignments>('GET', '/custom/groups/assignments') })
 
 export type GroupEnrollSecret = { id: string; secret: string; created_at: string; group_id: number | null }
-export const useEnrollSecrets = () =>
-  useQuery({ queryKey: ['enroll_secrets'], queryFn: async () => (await api<{ enroll_secrets: GroupEnrollSecret[] | null }>('GET', '/custom/groups/enroll_secrets')).enroll_secrets ?? [] })
+export const useEnrollSecrets = (enabled = true) =>
+  useQuery({ queryKey: ['enroll_secrets'], enabled, queryFn: async () => (await api<{ enroll_secrets: GroupEnrollSecret[] | null }>('GET', '/custom/groups/enroll_secrets')).enroll_secrets ?? [] })
 
 export type PolicyAutomation = {
   policy_id: number; action: 'check' | 'notify' | 'script'; script_windows: string; script_macos: string
@@ -255,7 +255,7 @@ export type CatalogApp = {
   // checked, 'unknown' = the installer names no version.
   software_title_id: number; software_title_manual: boolean; software_title_name: string
   current_version: string; version_state: 'verified' | 'not_verified' | 'unknown'
-  link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean; required?: boolean
+  link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean; required?: boolean; hidden?: boolean
   versions: { version: string; devices: number; behind: boolean }[] | null; devices_installed: number; devices_behind: number
 }
 export const useApps = () =>

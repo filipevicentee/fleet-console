@@ -31,8 +31,8 @@ export const withQuery = (path: string, query: Query = {}) => {
   return qs ? `${path}?${qs}` : path
 }
 
-async function request(method: string, path: string, body?: unknown) {
-  const token = getToken()
+// token: another one than the signed-in user's (picking a new password at the first sign-in).
+async function request(method: string, path: string, body?: unknown, token = getToken()) {
   const res = await fetch(BASE + path, {
     method,
     headers: {
@@ -50,7 +50,8 @@ async function request(method: string, path: string, body?: unknown) {
     // not JSON: a script's contents, or the dev server's own error page
   }
   if (!res.ok) {
-    if (res.status === 401 && path !== '/login') {
+    // Only the token kept here ends the session: not one that was only tried, or an older one's late answer.
+    if (res.status === 401 && path !== '/login' && token === getToken()) {
       clearToken()
       onUnauthorized()
     }
@@ -64,8 +65,8 @@ async function request(method: string, path: string, body?: unknown) {
   return { text, data }
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  return (await request(method, path, body)).data as T
+export async function api<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  return (await request(method, path, body, token)).data as T
 }
 
 // For Fleet's answers that are not JSON, such as a saved script's contents.
