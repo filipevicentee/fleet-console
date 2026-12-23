@@ -304,7 +304,7 @@ export function SearchBar() {
             onKeys(e)
           }
         }}
-        className="relative hidden w-[472px] min-w-0 shrink md:block"
+        className="relative hidden w-[472px] min-w-0 shrink max-lg:max-w-[360px] md:block"
       >
         <SearchInput
           text={text}

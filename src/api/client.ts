@@ -2,14 +2,31 @@
 const TOKEN_KEY = 'fleet-console-token'
 const BASE = '/api/latest/fleet'
 
-// Kept for this browser tab only: closing the tab signs out.
-export const getToken = () => sessionStorage.getItem(TOKEN_KEY)
-export const setToken = (token: string) => sessionStorage.setItem(TOKEN_KEY, token)
-export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY)
+// Kept for every tab of this browser, for 5 days: what Fleet's own dashboard does. Stored as "<until>:<token>".
+const KEEP_MS = 5 * 24 * 60 * 60_000
+export const getToken = () => {
+  const [, until, token] = /^(\d+):(.+)$/.exec(localStorage.getItem(TOKEN_KEY) ?? '') ?? []
+  return token && Number(until) > Date.now() ? token : null
+}
+export const setToken = (token: string) => localStorage.setItem(TOKEN_KEY, `${Date.now() + KEEP_MS}:${token}`)
+export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
 
-let onUnauthorized: () => void = () => {}
-export const handleUnauthorized = (fn: () => void) => {
+// Someone signed in or out in another tab (the browser tells only the other ones; no key = everything was cleared).
+export const onSessionChangedElsewhere = (fn: () => void) =>
+  window.addEventListener('storage', (e) => {
+    if (e.key === TOKEN_KEY || e.key === null) fn()
+  })
+
+// Why someone is back at the sign-in page, when that needs saying.
+export type SignedOutReason = 'api-only'
+let onUnauthorized: (why?: SignedOutReason) => void = () => {}
+export const handleUnauthorized = (fn: (why?: SignedOutReason) => void) => {
   onUnauthorized = fn
+}
+// Forgets the session in this browser without ending it in Fleet.
+export const forgetSession = (why?: SignedOutReason) => {
+  clearToken()
+  onUnauthorized(why)
 }
 
 export class ApiError extends Error {
@@ -52,8 +69,7 @@ async function request(method: string, path: string, body?: unknown, token = get
   if (!res.ok) {
     // Only the token kept here ends the session: not one that was only tried, or an older one's late answer.
     if (res.status === 401 && path !== '/login' && token === getToken()) {
-      clearToken()
-      onUnauthorized()
+      forgetSession()
     }
     // Fleet answers {message, errors: [{name, reason}]}.
     const err = (data ?? {}) as { message?: string; errors?: { name?: string; reason?: string }[] }

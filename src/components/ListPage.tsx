@@ -23,7 +23,7 @@ type Props<T extends Row> = {
   selectable?: boolean // checkbox column; default on
   // Orange "Add ..." button at the end of the controls.
   add?: { label: string; onClick: () => void }
-  link?: { label: string; icon: ReactNode; onClick: () => void } // a second, outlined button before "add"
+  link?: { label: ReactNode; icon: ReactNode; onClick: () => void } // a second, outlined button before "add"
   // The file Export saves: every row the filters let through, on whatever page, and whatever is searched for.
   exportAs?: { name: string; rows: T[] | (() => Promise<T[]>) }
   search: ListSearch
@@ -89,7 +89,7 @@ export default function ListPage<T extends Row>({ title, parent, description, to
               <button
                 type="button"
                 onClick={add.onClick}
-                className="flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-xs text-white transition hover:bg-accent-hover"
+                className="flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent px-3 text-xs text-white transition hover:bg-accent-hover"
               >
                 <CirclePlus className="size-4" strokeWidth={1.5} />
                 {add.label}

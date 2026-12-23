@@ -72,7 +72,7 @@ export default function PoliciesPage() {
   return (
     <ListPage
       title="Policies"
-      link={{ label: 'Built-in policies', icon: <ShieldCheck />, onClick: () => navigate({ to: '/policies/built-in' }) }}
+      link={{ label: <>Built-in<span className="max-sm:hidden"> policies</span></>, icon: <ShieldCheck />, onClick: () => navigate({ to: '/policies/built-in' }) }}
       add={editable ? { label: 'Add Policy', onClick: () => navigate({ to: '/policies/new' }) } : undefined}
       selectable={editable}
       exportAs={{ name: 'policies.csv', rows: matching }}

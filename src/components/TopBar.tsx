@@ -32,8 +32,10 @@ export default function TopBar({ collapsed, onToggleCollapsed, drawerOpen, onTog
         <Link to="/" aria-label="iNDiE Fleet home" className="flex items-center gap-2">
           <LogoMark />
           <span className={`flex items-center gap-1 transition-opacity ${collapsed ? 'lg:opacity-0' : ''}`}>
-            <LogoWordmark />
-            <span className="font-brand text-xl leading-none font-black text-[#461203] tracking-tighter">FLEET</span>
+            <span className="max-sm:hidden">
+              <LogoWordmark />
+            </span>
+            <span className="font-brand text-xl leading-none font-black tracking-tighter text-[#461203] dark:text-text-1">FLEET</span>
           </span>
         </Link>
       </div>

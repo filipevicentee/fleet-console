@@ -81,7 +81,7 @@ export default function SoftwarePage() {
   const osVersions = useOsVersions(tab === 'os')
 
   const tabs = (
-    <div className="w-104">
+    <div className="w-104 max-w-full">
       <SegmentedControl
         label="Show"
         value={tab}

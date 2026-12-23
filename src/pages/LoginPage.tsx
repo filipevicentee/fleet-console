@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { keepSession, login, setRequiredPassword, signInWithToken, type Me, type Session } from '../api/auth'
+import { API_ONLY, keepSession, login, setRequiredPassword, signInWithToken, type Me, type Session } from '../api/auth'
 import { ApiError } from '../api/client'
 import { Button } from '../components/Button'
 import { LogoMark, LogoWordmark } from '../components/Logo'
+import { afterSignIn } from '../utils/afterSignIn'
 import { inputClass } from '../utils/fields'
 
 const route = getRouteApi('/login')
@@ -29,18 +30,17 @@ function LoginCard({ title, onSubmit, children }: { title: string; onSubmit: (e:
 
 // Fleet's own sign-in (email and password), or an API token for accounts that use SSO.
 export default function LoginPage() {
-  const { redirect } = route.useSearch()
+  const { redirect, why } = route.useSearch()
   const navigate = route.useNavigate()
   const queryClient = useQueryClient()
   // Signed in, but Fleet wants a new password first.
   const [mustSetPassword, setMustSetPassword] = useState<Session | null>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(why === 'api-only' ? API_ONLY : '')
 
   const enter = (me: Me) => {
     queryClient.clear()
     queryClient.setQueryData(['me'], me)
-    const back = redirect && /^\/(?!\/|login\b)/.test(redirect) // a page of this console, other than this one
-    navigate({ to: back ? redirect : '/', replace: true })
+    navigate({ to: afterSignIn(redirect), replace: true })
   }
   const enterWith = (s: Session) => {
     keepSession(s)

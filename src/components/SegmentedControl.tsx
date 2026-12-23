@@ -30,7 +30,7 @@ export default function SegmentedControl<T extends string>({ options, value, onC
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 cursor-pointer rounded-md px-3 text-sm whitespace-nowrap transition ${selected ? 'text-text-1' : 'text-text-3 hover:bg-hover'}`}
+            className={`relative z-10 cursor-pointer rounded-md px-3 text-sm whitespace-nowrap transition ${options.length > 2 ? 'max-sm:px-0 max-sm:text-[11px]' : ''} ${selected ? 'text-text-1' : 'text-text-3 hover:bg-hover'}`}
           >
             {option.label}
           </button>

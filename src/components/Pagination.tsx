@@ -26,7 +26,7 @@ export default function Pagination({ page, perPage, total, onPageChange, onPerPa
           heading="Rows per page"
           align="left"
           items={PAGE_SIZES.map((n) => ({ label: `1 - ${n}`, checked: n === perPage, onSelect: () => onPerPageChange(n) }))}
-          className="flex h-8 cursor-pointer items-center gap-4 rounded-lg border border-border bg-bg px-3 text-xs text-text-1 transition hover:bg-hover"
+          className="flex h-8 cursor-pointer items-center gap-4 rounded-lg border border-border bg-bg px-3 text-xs whitespace-nowrap text-text-1 transition hover:bg-hover"
         >
           1 - {perPage}
           <ChevronDown className="size-4 text-text-3" strokeWidth={1.5} />
@@ -51,9 +51,10 @@ export default function Pagination({ page, perPage, total, onPageChange, onPerPa
             <ChevronLeft className="size-4" strokeWidth={1.5} />
           </button>
 
+          {/* On a phone there is only room for the page itself, between the arrows. */}
           {pageWindow(current, totalPages).map((p, i) =>
             p === null ? (
-              <span key={`gap-${i}`} aria-hidden className={`${square} text-text-3`}>...</span>
+              <span key={`gap-${i}`} aria-hidden className={`${square} text-text-3 max-sm:hidden`}>...</span>
             ) : p === current ? (
               <span key={p} aria-current="page" className={`${square} bg-text-4 text-text-1`}>{p}</span>
             ) : (
@@ -62,7 +63,7 @@ export default function Pagination({ page, perPage, total, onPageChange, onPerPa
                 type="button"
                 aria-label={`Page ${p}`}
                 onClick={() => onPageChange(p)}
-                className={`${square} cursor-pointer text-text-3 hover:bg-hover hover:text-text-1`}
+                className={`${square} cursor-pointer text-text-3 hover:bg-hover hover:text-text-1 max-sm:hidden`}
               >
                 {p}
               </button>

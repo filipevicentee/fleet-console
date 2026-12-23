@@ -26,7 +26,7 @@ function MenuPanel({ open, at, gap = 0, align, items, label, heading, button, on
   align: 'left' | 'right'
   items: MenuItem[]
   label: string
-  heading?: string
+  heading?: ReactNode
   button?: RefObject<HTMLElement | null> // a click on it is not a click outside
   onClose: () => void
   onEscape: () => void
@@ -99,7 +99,7 @@ function MenuPanel({ open, at, gap = 0, align, items, label, heading, button, on
         e.preventDefault()
         e.stopPropagation()
       }}
-      className={`z-100 flex w-52 flex-col gap-0.5 rounded-lg border border-border bg-bg p-1 text-text-1 shadow-md transition-[opacity,scale] duration-150 ease-out ${ORIGIN[`${up ? 'up' : 'down'}-${align}`]} ${visible ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'}`}
+      className={`z-100 flex w-max max-w-72 min-w-52 flex-col gap-0.5 rounded-lg border border-border bg-bg p-1 text-text-1 shadow-md transition-[opacity,scale] duration-150 ease-out ${ORIGIN[`${up ? 'up' : 'down'}-${align}`]} ${visible ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'}`}
     >
       {heading && <div className="px-2 py-1.5 text-xs text-text-3">{heading}</div>}
       {items.map((item) => (
@@ -128,7 +128,7 @@ function MenuPanel({ open, at, gap = 0, align, items, label, heading, button, on
 export default function ActionMenu({ items, label, heading, disabled = false, align = 'right', className, children }: {
   items: MenuItem[]
   label: string
-  heading?: string
+  heading?: ReactNode
   disabled?: boolean
   align?: 'left' | 'right'
   className: string

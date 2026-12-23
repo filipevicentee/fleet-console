@@ -9,7 +9,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   return (
-    <div className="relative isolate flex h-svh flex-col bg-linear-to-b from-gradient to-bg to-25% text-text-1">
+    // Below lg the colour holds for the height of the top bar, so that the drawer under it has the very same one.
+    <div className="relative isolate flex h-svh flex-col bg-linear-to-b from-gradient to-bg to-25% text-text-1 max-lg:from-[3rem]">
       <TopBar
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
