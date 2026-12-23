@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X } from 'lucide-react'
+import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react'
+import { SearchBar, SearchButton } from './GlobalSearch'
 import { LogoMark, LogoWordmark } from './Logo'
 import { useDarkMode } from '../utils/theme'
 import UserMenu from './UserMenu'
@@ -50,18 +51,10 @@ export default function TopBar({ collapsed, onToggleCollapsed, drawerOpen, onTog
           </button>
         </div>
 
-        {/* Global search: not wired to anything yet */}
-        <label className="hidden h-7 w-[472px] min-w-0 shrink items-center justify-between gap-2 rounded-lg border border-border bg-bg px-4 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-active md:flex">
-          <input
-            type="search"
-            aria-label="Search everything"
-            placeholder="Search"
-            className="min-w-0 flex-1 bg-transparent text-sm font-light text-text-1 outline-none placeholder:text-text-3 [&::-webkit-search-cancel-button]:hidden"
-          />
-          <Search className="size-4 shrink-0 text-text-3" strokeWidth={1.5} />
-        </label>
+        <SearchBar />
 
         <div className="flex shrink-0 items-center gap-4">
+          <SearchButton className={`${iconButton} mr-1 md:hidden`} />
           <button onClick={toggleDark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className={iconButton}>
             {dark ? <Sun className="size-5" strokeWidth={1.5} /> : <Moon className="size-5" strokeWidth={1.5} />}
           </button>

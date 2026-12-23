@@ -1,48 +1,18 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { ExternalLink, FileUp, Pencil, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { FilterField, Matchers } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
-import { currentVersionText, useApps } from '../api/fleet'
+import { appSearchText, askRemoveApps, useAppActions, useAppList, type AppRow } from '../lists/apps'
 import Badge from '../components/Badge'
 import { clientList } from '../utils/clientList'
-import { deleteApps } from '../api/actions'
-import { confirmAction } from '../utils/feedback'
 
 const route = getRouteApi('/app-catalog/')
 
-function askRemove(rows: CatalogApp[]) {
-  confirmAction({
-    title: rows.length === 1 ? `Remove "${rows[0].name}"?` : `Remove ${rows.length} apps?`,
-    description: 'Installs still waiting are called off. Nothing is uninstalled from devices.',
-    confirmLabel: 'Remove',
-    run: () => deleteApps(rows.map((a) => a.id)),
-    done: rows.length === 1 ? 'App removed.' : 'Apps removed.',
-  })
-}
+const offeredTo = (a: AppRow) => a.groups.join(', ') || 'Every device'
 
-export type CatalogApp = {
-  id: number
-  name: string
-  platform: 'macOS' | 'Windows'
-  version: string | null
-  size: number | null // bytes of the fallback file
-  groups: string[] // offered to; empty = every device
-  group_ids: number[]
-  all_groups: boolean
-  required: boolean
-  hidden: boolean
-  source: 'link' | 'link_file' | 'file'
-  installed: number // devices that have it, by Fleet's software inventory
-  behind: number // of those, on an older version than the current one
-  on_versions: string // "4.41.105: 12, 4.40.2: 3"
-  verified: boolean
-}
-
-const offeredTo = (a: CatalogApp) => a.groups.join(', ') || 'Every device'
-
-const columns: ColumnDef<CatalogApp>[] = [
+const columns: ColumnDef<AppRow>[] = [
   { key: 'name', label: 'App', width: 'minmax(220px, 2fr)' },
   { key: 'platform', label: 'Platform', width: 'minmax(110px, 0.8fr)' },
   {
@@ -86,7 +56,7 @@ const columns: ColumnDef<CatalogApp>[] = [
 ]
 
 const EVERY_DEVICE = 'all'
-const matchers: Matchers<CatalogApp> = {
+const matchers: Matchers<AppRow> = {
   platform: (a, v) => a.platform === v,
   group: (a, v) => (v === EVERY_DEVICE ? a.all_groups : !a.all_groups && a.group_ids.includes(Number(v))),
 }
@@ -96,29 +66,12 @@ export default function AppCatalogPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  const apps = useApps()
-  const groupName = (id: number) => apps.data?.groups?.find((g) => g.id === id)?.name
-  const all: CatalogApp[] = (apps.data?.apps ?? []).map((a) => ({
-    id: a.id,
-    name: a.name,
-    platform: a.platform === 'windows' ? 'Windows' : 'macOS',
-    version: currentVersionText(a),
-    verified: a.version_state === 'verified' || !a.version_state,
-    size: a.has_file ? a.size : null,
-    groups: a.all_groups ? [] : a.group_ids.map(groupName).filter((n): n is string => !!n),
-    group_ids: a.group_ids,
-    all_groups: a.all_groups,
-    required: !!a.required,
-    hidden: !!a.hidden,
-    source: a.url && a.has_file ? 'link_file' : a.url ? 'link' : 'file',
-    installed: a.devices_installed ?? 0,
-    behind: a.devices_behind ?? 0,
-    on_versions: (a.versions ?? []).map((v) => `${v.version || 'no version'}: ${v.devices}`).join(', '),
-  }))
-  const { rows, total, matching } = clientList(all, search, (a) => [a.name], matchers)
+  const { all, groups, loading, error } = useAppList()
+  const rowActions = useAppActions()
+  const { rows, total, matching } = clientList(all, search, appSearchText, matchers)
   const filterFields: FilterField[] = [
     { id: 'platform', label: 'Platform', options: ['macOS', 'Windows'].map((p) => ({ value: p, label: p })) },
-    { id: 'group', label: 'Offered to', options: [...(apps.data?.groups ?? []).map((g) => ({ value: String(g.id), label: g.name })), { value: EVERY_DEVICE, label: 'Every device' }] },
+    { id: 'group', label: 'Offered to', options: [...groups.map((g) => ({ value: String(g.id), label: g.name })), { value: EVERY_DEVICE, label: 'Every device' }] },
   ]
 
   return (
@@ -133,18 +86,13 @@ export default function AppCatalogPage() {
       columns={columns}
       rows={rows}
       total={total}
-      loading={apps.isPending}
-      error={apps.error}
+      loading={loading}
+      error={error}
       noun="apps"
       emptyHint="Apps you add to the catalog show here."
       onRowClick={(r) => navigate({ to: '/app-catalog/$id', params: { id: String(r.id) } })}
-      rowActions={(r) => [
-        { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/app-catalog/$id', params: { id: String(r.id) } }) },
-        { label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/app-catalog/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Replace file', icon: FileUp, onSelect: () => navigate({ to: '/app-catalog/$id/edit', params: { id: String(r.id) } }) },
-        { label: 'Remove', icon: Trash2, destructive: true, onSelect: () => askRemove([r]) },
-      ]}
-      bulkActions={(sel) => [{ label: 'Remove', icon: Trash2, destructive: true, onSelect: () => askRemove(sel) }]}
+      rowActions={rowActions}
+      bulkActions={(sel) => [{ label: 'Remove', icon: Trash2, destructive: true, onSelect: () => askRemoveApps(sel) }]}
     />
   )
 }

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { setHostsGroup } from '../../api/actions'
-import { useGroups } from '../../api/fleet'
-import { Button } from '../../components/Button'
-import Dropdown from '../../components/Dropdown'
-import Modal, { ModalActions, ModalDescription, ModalTitle } from '../../components/Modal'
-import { toast } from '../../utils/feedback'
+import { setHostsGroup } from '../api/actions'
+import { useGroups } from '../api/fleet'
+import { Button } from './Button'
+import Dropdown from './Dropdown'
+import Modal, { ModalActions, ModalDescription, ModalTitle } from './Modal'
+import { toast } from '../utils/feedback'
 
 // Moves several devices into one group (or out of their groups) at once.
 export default function GroupPickerDialog({ hostIds, onClose }: { hostIds: number[]; onClose: () => void }) {

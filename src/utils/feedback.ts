@@ -51,6 +51,15 @@ export const subscribeConfirm = subscribe(confirmListeners)
 export const currentToasts = () => toasts
 export const currentConfirm = () => pending
 
+// The "Change group" window, for one device or several.
+let moving: number[] | null = null
+const movingListeners = new Set<() => void>()
+export const changeGroup = (hostIds: number[] | null) => {
+  moving = hostIds
+  movingListeners.forEach((l) => l())
+}
+export const subscribeMoving = subscribe(movingListeners)
+export const currentMoving = () => moving
 
 // Something Fleet shows only once (an API-only user's key): stays until closed, with a copy button.
 type Secret = { title: string; text: string; note: string }

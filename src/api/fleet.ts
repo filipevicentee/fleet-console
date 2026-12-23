@@ -295,8 +295,8 @@ export type CatalogApp = {
   link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean; required?: boolean; hidden?: boolean
   versions: { version: string; devices: number; behind: boolean }[] | null; devices_installed: number; devices_behind: number
 }
-export const useApps = () =>
-  useQuery({ queryKey: ['apps'], queryFn: () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps') })
+export const useApps = (enabled = true) =>
+  useQuery({ queryKey: ['apps'], enabled, queryFn: () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps') })
 
 // What to show as an app's current version.
 // (A Fleet server from before versions has no state: then it is the version IT gave.)

@@ -1,15 +1,18 @@
 import { useState, useSyncExternalStore } from 'react'
 import { CircleAlert, CircleCheck, Copy, X } from 'lucide-react'
 import { Button } from './Button'
+import GroupPickerDialog from './GroupPickerDialog'
 import Modal, { ConfirmDialog, ModalActions, ModalDescription, ModalPresence, ModalTitle } from './Modal'
 import {
-  currentConfirm, currentSecret, currentToasts, runAction, setPending, setToasts, showSecret, subscribeConfirm, subscribeSecret, subscribeToasts, toast,
+  changeGroup, currentConfirm, currentMoving, currentSecret, currentToasts, runAction, setPending, setToasts, showSecret, subscribeConfirm, subscribeMoving,
+  subscribeSecret, subscribeToasts, toast,
 } from '../utils/feedback'
 
-// Toasts and the confirm step of utils/feedback, drawn once in Root.
+// Toasts, the confirm step and the other windows of utils/feedback, drawn once in Root.
 export function FeedbackHost() {
   const list = useSyncExternalStore(subscribeToasts, currentToasts)
   const confirm = useSyncExternalStore(subscribeConfirm, currentConfirm)
+  const moving = useSyncExternalStore(subscribeMoving, currentMoving)
   const secret = useSyncExternalStore(subscribeSecret, currentSecret)
   const [busy, setBusy] = useState(false)
 
@@ -45,6 +48,7 @@ export function FeedbackHost() {
       />
       )}
       </ModalPresence>
+      <ModalPresence>{moving && <GroupPickerDialog hostIds={moving} onClose={() => changeGroup(null)} />}</ModalPresence>
       <ModalPresence>
       {secret && (
       <Modal open onClose={() => showSecret(null)}>

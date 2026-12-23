@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { Button } from './Button'
+import { Closing } from '../utils/presence'
 
 // Matches the transition below (Tailwind's default 150ms), with a little to spare.
 const CLOSE_MS = 200
-const Closing = createContext(false)
 
 // Most dialogs are shown with `{x && <Dialog />}`: they arrive already open and leave at once, which gives a
 // transition nothing to animate. Wrapped in this, a dialog that goes away stays on screen while it fades out.
@@ -28,7 +28,8 @@ export function ModalPresence({ children }: { children: ReactNode }) {
   return <Closing.Provider value={closing}>{last}</Closing.Provider>
 }
 
-export default function Modal({ open, wide, onClose, children }: { open: boolean; wide?: boolean; onClose: () => void; children: ReactNode }) {
+// `top`: at the top of the screen with little room around, for a window whose lower half a phone's keyboard covers.
+export default function Modal({ open, wide, top, onClose, children }: { open: boolean; wide?: boolean; top?: boolean; onClose: () => void; children: ReactNode }) {
   const closing = useContext(Closing)
   const shown = open && !closing
   useEffect(() => {
@@ -41,7 +42,7 @@ export default function Modal({ open, wide, onClose, children }: { open: boolean
   // `starting:` is where a dialog that arrives already open animates from.
   return (
     <div
-      className={`fixed inset-0 z-100 flex items-center justify-center p-4 transition-[visibility] ${shown ? 'visible' : 'pointer-events-none invisible'}`}
+      className={`fixed inset-0 z-100 flex ${top ? 'items-start' : 'items-center'} justify-center p-4 transition-[visibility] ${shown ? 'visible' : 'pointer-events-none invisible'}`}
       role="dialog"
       aria-modal="true"
       aria-hidden={!shown}
@@ -51,7 +52,7 @@ export default function Modal({ open, wide, onClose, children }: { open: boolean
         onClick={onClose}
       />
       <div
-        className={`relative w-full ${wide ? 'max-w-2xl' : 'max-w-md'} origin-center rounded-2xl border border-border bg-bg p-6 shadow-md transition-[opacity,scale] ${shown ? 'scale-100 opacity-100 starting:scale-95 starting:opacity-0' : 'scale-95 opacity-0'}`}
+        className={`relative w-full ${wide ? 'max-w-2xl' : 'max-w-md'} origin-center rounded-2xl border border-border bg-bg ${top ? 'p-3' : 'p-6'} shadow-md transition-[opacity,scale] ${shown ? 'scale-100 opacity-100 starting:scale-95 starting:opacity-0' : 'scale-95 opacity-0'}`}
       >
         {children}
       </div>

@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Ellipsis, PackageOpen } from 'lucide-react'
-import ActionMenu, { type MenuItem } from './ActionMenu'
+import ActionMenu, { ContextMenu, type MenuItem } from './ActionMenu'
 import { StatusBadge, type BadgeMap } from './Badge'
 import Checkbox from './Checkbox'
 import EmptyState from './EmptyState'
@@ -8,6 +8,7 @@ import Pagination, { type PaginationProps } from './Pagination'
 import PageLoading from './PageLoading'
 import Thumbnail from './Thumbnail'
 import { formatBytes, formatDate, formatDateTime, formatRelative, getValue } from '../utils/format'
+import { menuAt, type MenuAt } from '../utils/menu'
 
 export type Row = Record<string, unknown>
 export type RowId = string | number
@@ -31,7 +32,7 @@ type Props<T extends Row> = {
   getId?: (row: T) => RowId
   // Checkbox column; the selection is reset when the rows on screen change.
   selectable?: boolean
-  // Menu in each row's last column.
+  // Menu in each row's last column, and on a right click anywhere on the row.
   rowActions?: (row: T) => MenuItem[]
   // Menu in the header's last column, for the selected rows.
   bulkActions?: (selected: T[]) => MenuItem[]
@@ -81,6 +82,8 @@ export default function DataList<T extends Row>({
   pagination,
 }: Props<T>) {
   const [picked, setPicked] = useState<Set<RowId>>(() => new Set())
+  const [menu, setMenu] = useState<MenuAt | null>(null)
+  const menuClosed = useCallback(() => setMenu(null), [])
   const ids = rows.map(getId)
   // Only rows still on screen count as selected (a new page or search drops the rest).
   const selectedRows = rows.filter((r) => picked.has(getId(r)))
@@ -161,7 +164,8 @@ export default function DataList<T extends Row>({
                     role="row"
                     aria-selected={selectable ? isPicked : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={`grid items-center border-b border-border text-sm text-text-1 transition last:border-b-0 ${isPicked ? 'bg-active/30' : 'hover:bg-hover'} ${onRowClick ? 'cursor-pointer' : ''}`}
+                    onContextMenu={rowActions ? (e) => setMenu(menuAt(e, id, rowActions(row))) : undefined}
+                    className={`grid items-center border-b border-border text-sm text-text-1 transition last:border-b-0 ${isPicked ? 'bg-active/30' : menu?.row === id ? 'bg-hover' : 'hover:bg-hover'} ${onRowClick ? 'cursor-pointer' : ''}`}
                     style={{ gridTemplateColumns: template }}
                   >
                     {selectable && (
@@ -203,6 +207,7 @@ export default function DataList<T extends Row>({
       </div>
 
       {pagination && <Pagination {...pagination} />}
+      <ContextMenu at={menu} label="Row actions" onClosed={menuClosed} />
     </div>
   )
 }
