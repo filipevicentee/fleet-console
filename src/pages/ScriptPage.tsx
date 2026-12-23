@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { Download, Pencil, Trash2 } from 'lucide-react'
 import { canEdit, useMe } from '../api/auth'
-import { useScript, useScriptContents, useScriptRuns, type ScriptRun } from '../api/fleet'
+import { useScript, useScriptBatches, useScriptContents, useScriptRuns, type ScriptBatch, type ScriptRun } from '../api/fleet'
 import Badge from '../components/Badge'
 import { Button } from '../components/Button'
 import Card from '../components/Card'
@@ -28,6 +28,14 @@ const runColumns: ColumnDef<ScriptRun>[] = [
   },
 ]
 
+const batchColumns: ColumnDef<ScriptBatch>[] = [
+  { key: 'created_at', label: 'When', width: '130px', format: 'relative' },
+  { key: 'targeted_host_count', label: 'Devices' },
+  { key: 'ran_host_count', label: 'Ran' },
+  { key: 'errored_host_count', label: 'Failed' },
+  { key: 'pending_host_count', label: 'Waiting' },
+]
+
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
@@ -42,6 +50,8 @@ export default function ScriptPage() {
   const script = useScript(Number(id))
   const contents = useScriptContents(Number(id))
   const runs = useScriptRuns()
+  const allBatches = useScriptBatches()
+  const batches = (allBatches.data ?? []).filter((b) => b.script_id === Number(id)).slice(0, 20)
   const crumb = { label: 'Scripts', to: '/scripts' as const }
   if (!script.data) return <DetailState crumb={crumb} query={script} noun="script" />
 
@@ -92,6 +102,18 @@ export default function ScriptPage() {
       <Card title="Script">
         {contents.error ? <span className="text-sm text-destructive">{contents.error.message}</span> : <CodeBlock text={contents.data} empty={contents.isPending ? 'Loading…' : 'The script is empty.'} />}
       </Card>
+      {(batches.length > 0 || allBatches.isError) && (
+        <Card title="Runs on several devices">
+          <DataList
+            rows={batches}
+            columns={batchColumns}
+            getId={(b) => b.batch_execution_id}
+            onRowClick={(b) => navigate({ to: '/script-batches/$batchId', params: { batchId: b.batch_execution_id } })}
+            emptyTitle="Could not load from Fleet"
+            emptyDescription={allBatches.error?.message}
+          />
+        </Card>
+      )}
       <Card title="Automatic runs">
         <DataList
           rows={rows}

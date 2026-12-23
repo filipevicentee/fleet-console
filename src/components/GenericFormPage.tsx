@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { FormError, type FieldDef, type FormValues } from '../utils/fields'
@@ -17,6 +17,8 @@ export type GenericFormProps = {
   title?: string
   deleteMessage?: string
   saveLabel?: string
+  // Something of the page's own under the field of that name, given what the form holds at the moment.
+  below?: Record<string, (values: FormValues) => ReactNode>
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -54,7 +56,7 @@ function convert(f: FieldDef, v: unknown): unknown {
 }
 
 export default function GenericFormPage({
-  fields, initial = {}, onSave, onDelete, fallbackURL, title, saveLabel = 'Save',
+  fields, initial = {}, onSave, onDelete, fallbackURL, title, saveLabel = 'Save', below,
   deleteMessage = 'Are you sure you want to delete this? This cannot be undone.',
 }: GenericFormProps) {
   const navigate = useNavigate()
@@ -143,7 +145,10 @@ export default function GenericFormPage({
         {fields
           .filter((f) => !f.hidden && shown(f))
           .map((f) => (
-            <FormField key={f.name} field={f} value={values[f.name]} onChange={(v) => handleChange(f.name, v)} disabled={saving || deleting} error={fieldErrors[f.name]} />
+            <Fragment key={f.name}>
+              <FormField field={f} value={values[f.name]} onChange={(v) => handleChange(f.name, v)} disabled={saving || deleting} error={fieldErrors[f.name]} />
+              {below?.[f.name]?.(values)}
+            </Fragment>
           ))}
       </div>
 

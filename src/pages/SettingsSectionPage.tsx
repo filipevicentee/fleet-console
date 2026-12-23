@@ -15,7 +15,7 @@ import { settingsSections } from './settingsSections'
 
 const route = getRouteApi('/settings/$section')
 
-// Sections that are forms; Users, Enroll and the key archive are lists with their own routes.
+// Sections that are forms; Users, Enroll, Configuration profiles and the key archive are lists with their own routes.
 const FORMS: Record<string, ComponentType> = {
   organization: OrganizationSettings,
   sso: SsoSettings,

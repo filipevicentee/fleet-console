@@ -51,6 +51,10 @@ const KINDS: Record<string, [Area, (d: Details) => string]> = {
 
   ran_script: ['scripts', (d) => `Ran ${script(d)}${d.policy_name ? ` for the policy "${text(d.policy_name)}"` : ''}`],
   canceled_run_script: ['scripts', (d) => `Canceled ${quoted(d.script_name, 'a built-in script')} before it ran`],
+  requested_script_run: ['scripts', (d) => `Asked the device to run ${script(d)}${d.policy_name ? ` for the policy "${text(d.policy_name)}"` : ''}`], // made by the console (withAskedRuns)
+  ran_script_batch: ['scripts', (d) => `Ran ${script(d)} on ${Number(d.host_count) === 1 ? '1 device' : `${text(d.host_count)} devices`}`],
+  scheduled_script_batch: ['scripts', (d) => `Planned ${script(d)} for ${Number(d.host_count) === 1 ? '1 device' : `${text(d.host_count)} devices`}`],
+  canceled_script_batch: ['scripts', (d) => `Canceled ${script(d)} on the devices still waiting for it`],
   added_script: ['scripts', named('Added the script', 'script_name', '')],
   updated_script: ['scripts', named('Changed the script', 'script_name', '')],
   edited_script: ['scripts', said('Changed the scripts')],
@@ -133,6 +137,11 @@ const KINDS: Record<string, [Area, (d: Details) => string]> = {
   deleted_macos_profile: ['settings', named('Deleted the configuration profile', 'profile_name', '')],
   created_windows_profile: ['settings', named('Added the configuration profile', 'profile_name', '')],
   deleted_windows_profile: ['settings', named('Deleted the configuration profile', 'profile_name', '')],
+  edited_macos_profile: ['settings', named('Changed the configuration profile', 'profile_name', '')],
+  edited_windows_profile: ['settings', named('Changed the configuration profile', 'profile_name', '')],
+  created_declaration_profile: ['settings', named('Added the configuration profile', 'profile_name', '')],
+  edited_declaration_profile: ['settings', named('Changed the configuration profile', 'profile_name', '')],
+  deleted_declaration_profile: ['settings', named('Deleted the configuration profile', 'profile_name', '')],
   created_custom_variable: ['settings', named('Added the variable', 'custom_variable_name', '')],
   updated_custom_variable: ['settings', named('Changed the variable', 'custom_variable_name', '')],
   deleted_custom_variable: ['settings', named('Deleted the variable', 'custom_variable_name', '')],

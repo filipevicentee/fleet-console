@@ -2,11 +2,12 @@ import { getRouteApi, Link } from '@tanstack/react-router'
 import { Ban } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { canEdit, useMe } from '../api/auth'
-import { useHostScriptActivities, useScriptResult, useScriptRuns, useScripts, type ScriptRun } from '../api/fleet'
+import { useAllHosts, useHostScriptActivities, useScriptResult, useScriptRuns, useScripts, type ScriptRun } from '../api/fleet'
 import Badge from '../components/Badge'
 import { Button } from '../components/Button'
 import Card from '../components/Card'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
+import NotFound from '../components/NotFound'
 import { formatDateTime, formatRelative } from '../utils/format'
 import { askCancelRun, canCancelWaiting, resultOf, runStartedBy } from './scriptRuns'
 
@@ -27,10 +28,16 @@ export default function ScriptRunPage() {
   const r = result.data
   const activities = useHostScriptActivities(r?.host_id ?? 0)
   const activity = activities.data?.find((a) => a.execution_id === executionId)
-  // Our own list knows the name IT gave the device, Fleet's result only the device's own.
-  const hostName = ours?.host_name || r?.hostname || `Device ${r?.host_id}`
+  // Fleet's result knows only the computer's own name, not the one IT gave it.
+  const hosts = useAllHosts()
+  const hostName = hosts.data?.find((h) => h.id === r?.host_id)?.display_name || ours?.host_name || r?.hostname || `Device ${r?.host_id}`
   const deviceCrumb = r ? { label: hostName, to: '/devices/$id' as const, params: { id: String(r.host_id) } } : null
   const crumb = [{ label: 'Devices', to: '/devices' as const }, ...(deviceCrumb ? [deviceCrumb] : [])]
+  // Fleet has a page for a run that waits or answered: without one, and without an answer in our own list, it was canceled.
+  if (!r && ours && ours.exit_code === null && result.error && 'status' in result.error && result.error.status === 404) {
+    const device = { label: ours.host_name, to: '/devices/$id' as const, params: { id: String(ours.host_id) } }
+    return <NotFound crumb={ours.host_exists ? [...crumb, device] : crumb} title="This run was canceled" description="Fleet keeps nothing more about a canceled run." />
+  }
   if (!r) return <DetailState crumb={crumb} query={result} noun="script run" />
 
   const title = ours?.script_name || name || activity?.script_name || scripts.data?.find((s) => s.id === r.script_id)?.name || 'Script run'

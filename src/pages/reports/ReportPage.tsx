@@ -4,7 +4,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { Pencil, Play, Trash2 } from 'lucide-react'
 import { deleteReports, runReport } from '../../api/actions'
 import {
-  platformLabel, useAllHosts, useConfig, useGroupAssignments, useGroups, useReport, useReportAnswers, type Host, type Report, type ReportRun,
+  platformLabel, useAllHosts, useGroupAssignments, useGroups, useLiveReportsOff, useReport, useReportAnswers, type Host, type Report, type ReportRun,
 } from '../../api/fleet'
 import { Button } from '../../components/Button'
 import Card from '../../components/Card'
@@ -35,8 +35,7 @@ function Loaded({ report: r }: { report: Report }) {
   const hosts = useAllHosts()
   const groups = useGroups()
   const assignments = useGroupAssignments()
-  const config = useConfig()
-  const off = (config.data?.server_settings as { live_query_disabled?: boolean } | undefined)?.live_query_disabled === true
+  const off = useLiveReportsOff()
   const [picked, setPicked] = useState<(string | number)[]>([])
 
   // The devices the question is for: of its platforms, and in a picked group or picked by name. Nothing picked: all.

@@ -1,7 +1,7 @@
-import { api, apiText, withQuery } from './client'
+import { api, ApiError, apiText, withQuery } from './client'
 import { queryClient, refresh } from './queryClient'
 import { refetchAsked } from '../utils/refetch'
-import { runCanceled, type GroupAssignments, type ReportAnswer, type ReportRun } from './fleet'
+import { queuedBatchRun, runCanceled, type BatchDevice, type GroupAssignments, type ReportAnswer, type ReportRun } from './fleet'
 
 // Every change the app makes in Fleet. Each one reads again what it changed.
 
@@ -64,6 +64,31 @@ export async function runScript(hostId: number, scriptId: number) {
   const res = await api<{ execution_id: string }>('POST', '/scripts/run', { host_id: hostId, script_id: scriptId })
   await refresh(['host', hostId, 'script_activities'])
   return res.execution_id
+}
+
+export async function runScriptOnDevices(scriptId: number, hostIds: number[]) {
+  const res = await api<{ batch_execution_id: string }>('POST', '/scripts/run/batch', { script_id: scriptId, host_ids: hostIds })
+  await refresh(['script_batches'], ['logs'], ...hostIds.map((id) => ['host', id, 'script_activities']))
+  return res.batch_execution_id
+}
+// For removing several things one by one: one that is gone already is no reason to stop.
+const unlessGone = (call: Promise<unknown>) =>
+  call.catch((e) => {
+    if (!(e instanceof ApiError && e.status === 404)) throw e
+  })
+
+// Fleet's own cancel misses a device that has something else to do first (it calls the run canceled there, and still
+// runs it) and leaves no trace on any device. So each device's run is canceled on its own before.
+export async function cancelBatch(batchId: string, waiting: BatchDevice[]) {
+  try {
+    for (const d of waiting) {
+      const run = d.script_execution_id || (await queuedBatchRun(d.id, batchId))
+      if (run) await unlessGone(api('DELETE', `/hosts/${d.id}/activities/upcoming/${encodeURIComponent(run)}`))
+    }
+    await api('POST', `/scripts/batch/${encodeURIComponent(batchId)}/cancel`)
+  } finally {
+    await refresh(['script_batches'], ['logs'], ...waiting.map((d) => ['host', d.id, 'script_activities']))
+  }
 }
 
 // Fleet drops the run from the device's queue. A device that has it already still finishes it; its answer is not looked at.
@@ -266,6 +291,14 @@ export async function runReport({ id, query }: { id: number; query: string }, ho
   const res = await api<{ results: ReportAnswer[] | null }>('POST', `/reports/${id}/run`, { host_ids: hostIds })
   queryClient.setQueryData<ReportRun>(['report_run', id], { query, asked: hostIds, results: res.results ?? [], at: new Date().toISOString() })
 }
+// One device, a question that is not saved anywhere: does it pass the policy the query would make?
+// A policy passes on a device where its query finds something.
+export async function testPolicy(hostId: number, query: string): Promise<{ passes: boolean } | { problem: string }> {
+  const res = await api<{ status: string; rows: Record<string, string>[] | null; error?: string }>('POST', `/hosts/${hostId}/query`, { query })
+  if (res.error) return { problem: /^timeout waiting/i.test(res.error) ? 'The device did not answer within 25 seconds.' : res.error }
+  if (res.status !== 'online') return { problem: 'The device has just gone offline.' }
+  return { passes: !!res.rows?.length }
+}
 export async function deleteReports(ids: number[]) {
   await api('POST', '/reports/delete', { ids })
   await refresh(['reports'])
@@ -441,10 +474,30 @@ export async function downloadScript(id: number, name: string) {
   URL.revokeObjectURL(url)
 }
 
+// --- Configuration profiles ---------------------------------------------------
+
+// Without a name: the one in a .mobileconfig, or the file's own.
+export async function addProfile(file: File, name: string, description: string) {
+  const res = await api<{ profile_uuid: string }>('POST', '/configuration_profiles', form([['profile', file, file.name], ...(name ? [['name', name] as [string, string]] : []), ['description', description]]))
+  await refresh(['profiles'], ['logs'])
+  return res.profile_uuid
+}
+export async function saveProfile(uuid: string, file: File | null, name: string, description: string) {
+  await api('PATCH', `/configuration_profiles/${encodeURIComponent(uuid)}`, form([...(file ? [['profile', file, file.name] as [string, File, string]] : []), ['name', name], ['description', description]]))
+  await refresh(['profiles'], ['logs'])
+}
+export async function deleteProfiles(uuids: string[]) {
+  try {
+    for (const uuid of uuids) await unlessGone(api('DELETE', `/configuration_profiles/${encodeURIComponent(uuid)}`))
+  } finally {
+    await refresh(['profiles'], ['logs'])
+  }
+}
+
 // Agent protection: the switch also adds or removes the built-in "keep MDM connected" profile.
 export async function setAgentProtection(enabled: boolean) {
   await api('PUT', '/custom/agent_protection', { enabled })
-  await refresh(['agent_protection'], ['host'])
+  await refresh(['agent_protection'], ['host'], ['profiles'])
 }
 
 export async function uploadAgentInstaller(file: File) {

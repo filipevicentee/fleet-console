@@ -11,6 +11,7 @@ export type ParentPath =
   | '/settings'
   | '/settings/users'
   | '/settings/enroll-secrets'
+  | '/settings/profiles'
   | '/devices'
   | '/devices/$id'
   | '/groups/$id'
@@ -19,6 +20,7 @@ export type ParentPath =
   | '/reports/$id'
   | '/app-catalog/$id'
   | '/settings/users/$id'
+  | '/settings/profiles/$id'
   | '/software'
 
 export type Crumb = { label: string; to: ParentPath; params?: { id: string }; search?: Record<string, unknown> }

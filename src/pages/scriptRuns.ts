@@ -1,6 +1,6 @@
 import type { BadgeColor } from '../components/Badge'
 import { cancelRun } from '../api/actions'
-import type { ScriptResult, ScriptRun } from '../api/fleet'
+import type { HostScriptActivity, ScriptResult, ScriptRun } from '../api/fleet'
 import { confirmAction } from '../utils/feedback'
 
 // Who started one of our fork's runs.
@@ -26,6 +26,45 @@ export function resultOf(r: Pick<ScriptResult, 'exit_code' | 'host_timeout'>, ca
 // The result of one of our fork's runs, from its own record.
 export const forkRunResult = (r: ScriptRun): RunResult =>
   resultOf({ exit_code: r.finished_at ? r.exit_code : null, host_timeout: false }, !!r.finished_at && r.exit_code === null)
+
+export type DeviceRun = HostScriptActivity & { ours?: ScriptRun; started_by: string }
+
+// The runs of one device, Fleet's own record joined with our fork's.
+export function deviceRuns(activities: HostScriptActivity[], runs: ScriptRun[], hostId: number): DeviceRun[] {
+  const time = (s?: string) => (s ? Date.parse(s) : Date.now())
+  const listed = new Set(activities.map((a) => a.execution_id))
+  // Ours that ended without an answer and that Fleet no longer lists by their id: canceled, or just about to be noted so.
+  const unanswered = runs.filter((r) => r.host_id === hostId && r.exit_code === null && !listed.has(r.execution_id))
+  const joined = activities.map((a): DeviceRun => {
+    let ours = runs.find((r) => r.execution_id === a.execution_id)
+    if (a.canceled) {
+      // Before our server kept which run it was: the one of that name that ended closest to the cancel.
+      const off = (r: ScriptRun) => Math.abs(time(r.finished_at) - time(a.created_at))
+      ours = a.started
+        ? unanswered.find((r) => r.execution_id === a.started!.execution_id)
+        : unanswered
+            .filter((r) => (!a.saved || r.script_name === a.script_name) && time(r.queued_at) <= time(a.created_at) + 1000)
+            .sort((x, y) => off(x) - off(y))[0]
+      if (ours) unanswered.splice(unanswered.indexOf(ours), 1)
+    }
+    const by = a.canceled && a.policy_name ? `Policy: ${a.policy_name}` : a.actor ?? (a.policy_name ? `Policy: ${a.policy_name}` : a.canceled ? '' : 'Fleet')
+    return {
+      ...a,
+      ours,
+      // A built-in script waiting for the device has no name in Fleet's own list.
+      script_name: ours?.script_name || (a.saved ? a.script_name : 'Built-in script'),
+      started_by: ours ? runStartedBy(ours) : by,
+    }
+  })
+  // Withdrawn by our server itself (a lock, an erase): Fleet has no record of those.
+  const withdrawn = unanswered
+    .filter((r) => r.finished_at)
+    .map((r): DeviceRun => ({
+      id: r.execution_id, execution_id: r.execution_id, script_name: r.script_name, created_at: r.finished_at!, actor: null, policy_name: null,
+      waiting: false, canceled: true, saved: false, ours: r, started_by: runStartedBy(r),
+    }))
+  return [...joined.filter((r) => r.waiting), ...[...joined.filter((r) => !r.waiting), ...withdrawn].sort((x, y) => time(y.created_at) - time(x.created_at))]
+}
 
 export const RESULT_FILTERS = [
   { value: 'waiting', label: 'Waiting' },

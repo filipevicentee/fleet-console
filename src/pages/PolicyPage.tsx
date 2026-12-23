@@ -11,6 +11,7 @@ import { Button } from '../components/Button'
 import Card from '../components/Card'
 import DataList, { type ColumnDef } from '../components/DataList'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
+import PolicyTest from '../components/PolicyTest'
 import { formatDateTime, formatRelative } from '../utils/format'
 import { PAGE_SIZES } from '../utils/pagination'
 import { deletePolicies } from '../api/actions'
@@ -129,6 +130,7 @@ export default function PolicyPage() {
       />
       <Card title="Query">
         <CodeBlock text={p.query} />
+        {editable && <PolicyTest query={p.query} platforms={p.platform ? p.platform.split(',').map((x) => x.trim()) : ['darwin', 'windows']} />}
       </Card>
       <Card title={failing.data ? `Failing devices · ${failing.data.count}` : 'Failing devices'}>
         <DataList

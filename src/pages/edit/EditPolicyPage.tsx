@@ -3,6 +3,7 @@ import { useAutomation, useBuiltinPolicyIds, useGroupAssignments, useGroups, use
 import { DetailState } from '../../components/Detail'
 import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
+import PolicyTest from '../../components/PolicyTest'
 import { withOptions } from '../../utils/fieldOptions'
 import { newPolicyDefaults, policyFields } from '../policyFields'
 import { deletePolicies, saveBuiltinPolicy, savePolicy, type PolicyValues } from '../../api/actions'
@@ -62,6 +63,7 @@ export default function EditPolicyPage() {
           wait_minutes: a?.wait_minutes ?? newPolicyDefaults.wait_minutes,
           then: a?.when_exhausted ?? newPolicyDefaults.then,
         }}
+        below={{ query: (v) => <PolicyTest query={v.query} platforms={v.platform} /> }}
         onSave={(v) => (isBuiltin ? saveBuiltinPolicy : savePolicy)(p.id, v as PolicyValues, a?.paused ?? false)}
         onDelete={isBuiltin ? undefined : () => deletePolicies([p.id])}
         fallbackURL="/policies"

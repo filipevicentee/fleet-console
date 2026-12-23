@@ -125,6 +125,11 @@ export default function Dropdown({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault(); // it would send the form around the list
+                if (query.trim() && filtered.length) toggle(filtered[0].value);
+              }}
               placeholder="Search..."
               className="w-full rounded-md border border-border bg-bg px-2 py-1.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-active focus:border-accent transition"
             />

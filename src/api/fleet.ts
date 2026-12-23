@@ -68,10 +68,11 @@ export function useHosts({ page = 1, perPage = 20, q }: ListParams, extra: Recor
 
 // Every device at once. Fleet's own list takes one value per filter and does not search every name,
 // so the Devices page and the search by device on Alerts filter this one here.
-export const useAllHosts = (enabled = true) =>
+export const useAllHosts = (enabled = true, refetchInterval?: number) =>
   useQuery({
     queryKey: ['hosts', 'all'],
     enabled,
+    refetchInterval,
     queryFn: async () => (await api<{ hosts: Host[] | null }>('GET', withQuery('/hosts', { device_mapping: true }))).hosts ?? [],
   })
 
@@ -221,6 +222,21 @@ export type LogEntry = {
   id: number; created_at: string; type: string; details?: Record<string, unknown> | null; fleet_initiated?: boolean
   actor_id?: number | null; actor_full_name?: string | null; actor_email?: string | null
 }
+// What our server adds to Fleet's entry about a canceled run: who had asked for it. "logged": the log has an entry
+// of the asking already. Missing for runs canceled before our server kept this.
+export type StartedRun = { execution_id: string; name: string; email: string; by_fleet: boolean; policy_name?: string; logged: boolean; at: string }
+// Fleet writes "ran" only when a script has finished. A canceled run gets its entry of the asking from here.
+function withAskedRuns(entries: LogEntry[]) {
+  const asked = entries.flatMap((e): LogEntry[] => {
+    const started = e.type === 'canceled_run_script' ? (e.details?.started as StartedRun | undefined) : undefined
+    if (!started || started.logged) return []
+    return [{
+      id: -e.id, created_at: started.at, type: 'requested_script_run', fleet_initiated: started.by_fleet,
+      actor_full_name: started.name, actor_email: started.email, details: { ...e.details, policy_name: started.policy_name },
+    }]
+  })
+  return [...entries, ...asked].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)
+}
 const LOG_PART = 2000
 // All of it, newest first: Fleet's own search only knows who did it. Read in parts.
 export const useLogs = () =>
@@ -231,7 +247,7 @@ export const useLogs = () =>
       for (let page = 0; ; page++) {
         const part = (await api<{ activities: LogEntry[] | null }>('GET', withQuery('/activities', { page, per_page: LOG_PART, order_key: 'id', order_direction: 'desc' }))).activities ?? []
         for (const e of part) all.set(e.id, e) // an entry made meanwhile moves the parts along by one
-        if (part.length < LOG_PART) return [...all.values()].sort((a, b) => b.id - a.id)
+        if (part.length < LOG_PART) return withAskedRuns([...all.values()])
       }
     },
     staleTime: 0,
@@ -257,6 +273,8 @@ export const useReportAnswers = (id: number) => useQuery<ReportRun>({ queryKey: 
 // Fleet's whole configuration; the settings pages read their fields from it.
 export type FleetConfig = Record<string, unknown>
 export const useConfig = () => useQuery({ queryKey: ['config'], queryFn: () => api<FleetConfig>('GET', '/config') })
+// Settings, Advanced: while live reports are off, Fleet refuses every question asked live.
+export const useLiveReportsOff = () => (useConfig().data?.server_settings as { live_query_disabled?: boolean } | undefined)?.live_query_disabled === true
 
 export type UptimePoint = { timestamp: string; value: number }
 // Devices that reported in each hour. Fleet's own chart asks for one day more than it shows.
@@ -472,18 +490,19 @@ export type ScriptResult = {
   script_contents: string; script_id: number | null; exit_code: number | null; output: string; message: string
   hostname: string; host_timeout: boolean; host_id: number; execution_id: string; runtime: number; created_at: string
 }
-export const useScriptResult = (executionId: string) =>
-  useQuery({ queryKey: ['script_result', executionId], queryFn: () => api<ScriptResult>('GET', `/scripts/results/${encodeURIComponent(executionId)}`) })
+export const useScriptResult = (executionId: string, enabled = true) =>
+  useQuery({ queryKey: ['script_result', executionId], enabled, queryFn: () => api<ScriptResult>('GET', `/scripts/results/${encodeURIComponent(executionId)}`) })
 
-// Scripts that ran on a device (Fleet records each finished run as a "ran_script" activity) and
-// the ones still waiting for it.
+// Scripts that ran on a device, were canceled, or still wait for it. Fleet keeps each as an activity. A canceled run
+// has no page to open; who had asked for it is known since our server keeps it (StartedRun).
 export type HostScriptActivity = {
-  execution_id: string; script_name: string; created_at: string; actor: string | null; policy_name: string | null; waiting: boolean
+  id: string; execution_id: string; script_name: string; created_at: string; actor: string | null; policy_name: string | null; waiting: boolean; canceled: boolean
+  started?: StartedRun
   saved: boolean // a script saved in Fleet: only those have a name while they wait, a built-in one (a lock, say) has none
 }
 type RanScriptActivity = {
-  created_at: string; actor_full_name?: string | null; actor_email?: string | null; type: string
-  details?: { script_execution_id?: string; script_name?: string; policy_name?: string | null } | null
+  id?: number; created_at: string; actor_full_name?: string | null; actor_email?: string | null; type: string
+  details?: { script_execution_id?: string; script_name?: string; policy_name?: string | null; started?: StartedRun } | null
 }
 export const useHostScriptActivities = (hostId: number) =>
   useQuery({
@@ -495,21 +514,77 @@ export const useHostScriptActivities = (hostId: number) =>
       ])
       const pick = (list: RanScriptActivity[] | null, waiting: boolean): HostScriptActivity[] =>
         (list ?? [])
-          .filter((a) => a.type === 'ran_script' && a.details?.script_execution_id)
-          .map((a) => ({
-            execution_id: a.details!.script_execution_id!,
-            script_name: a.details?.script_name || 'Script',
-            saved: !!a.details?.script_name,
-            created_at: a.created_at,
-            actor: a.actor_full_name || a.actor_email || null,
-            policy_name: a.details?.policy_name ?? null,
-            waiting,
-          }))
+          .filter((a) => (a.type === 'ran_script' && a.details?.script_execution_id) || a.type === 'canceled_run_script')
+          .map((a) => {
+            const canceled = a.type === 'canceled_run_script'
+            const started = a.details?.started
+            return {
+              id: a.details?.script_execution_id ?? `canceled-${a.id}`,
+              execution_id: a.details?.script_execution_id ?? '',
+              script_name: a.details?.script_name || 'Script',
+              saved: !!a.details?.script_name,
+              created_at: a.created_at,
+              // Of a canceled run the actor is who canceled it.
+              actor: (canceled ? started && (started.by_fleet ? 'Fleet' : started.name || started.email) : a.actor_full_name || a.actor_email) || null,
+              policy_name: (canceled ? started?.policy_name : a.details?.policy_name) || null,
+              waiting,
+              canceled,
+              started,
+            }
+          })
       return [...pick(upcoming.activities, true), ...pick(past.activities, false)]
     },
     enabled: hostId > 0,
     refetchInterval: 60_000,
   })
+
+// A script run on several devices at once. Fleet keeps the run as one, with a result per device.
+export type ScriptBatch = {
+  batch_execution_id: string; script_id: number; script_name: string; created_at: string; canceled: boolean
+  targeted_host_count: number; ran_host_count: number; errored_host_count: number; pending_host_count: number; canceled_host_count: number; incompatible_host_count: number
+}
+export type BatchStatus = 'pending' | 'ran' | 'errored' | 'canceled' | 'incompatible'
+export type BatchDevice = {
+  id: number; display_name: string; script_status: BatchStatus; script_output_preview?: string; script_executed_at?: string
+  script_execution_id: string // empty while the device has something else to do first, and where the script never went
+}
+export const useScriptBatches = () =>
+  useQuery({
+    queryKey: ['script_batches'],
+    queryFn: async () => (await api<{ batch_executions: ScriptBatch[] | null }>('GET', withQuery('/scripts/batch', { team_id: 0, per_page: 500 }))).batch_executions ?? [],
+    refetchInterval: 60_000,
+  })
+// The run's id while it is queued behind something else on the device; undefined once it is canceled or the device is gone.
+export const queuedBatchRun = async (hostId: number, batchId: string) => {
+  try {
+    const queue = await api<{ activities: { details?: { batch_execution_id?: string | null; script_execution_id?: string } | null }[] | null }>('GET', withQuery(`/hosts/${hostId}/activities/upcoming`, { page: 0, per_page: 1000 }))
+    return queue.activities?.find((a) => a.details?.batch_execution_id === batchId)?.details?.script_execution_id
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return undefined
+    throw e
+  }
+}
+export const useScriptBatch = (id: string) =>
+  useQuery({
+    queryKey: ['script_batches', id],
+    queryFn: async () => {
+      const read = async (status: BatchStatus) =>
+        (await api<{ hosts: BatchDevice[] | null }>('GET', withQuery(`/scripts/batch/${encodeURIComponent(id)}/host_results`, { status, per_page: 5000 }))).hosts ?? []
+      const batch = await api<ScriptBatch>('GET', `/scripts/batch/${encodeURIComponent(id)}`)
+      // Fleet lists one status at a time. The waiting ones first: a device that answers in between is then found again.
+      const pending = await read('pending')
+      // Canceled on the device's own page before its turn came, Fleet still lists it as waiting here.
+      const waiting = await Promise.all(pending.map(async (d) => (d.script_execution_id || (await queuedBatchRun(d.id, id)) ? d : { ...d, script_status: 'canceled' as const })))
+      const rest = await Promise.all((['ran', 'errored', 'canceled', 'incompatible'] as const).map(read))
+      const devices = new Map([...waiting, ...rest.flat()].map((d) => [d.id, d]))
+      return { batch, devices: [...devices.values()] }
+    },
+    staleTime: 0,
+    refetchInterval: (q) => (q.state.data?.devices.some((d) => d.script_status === 'pending') ? 10_000 : false),
+  })
+// Which devices a script is for, by its name's ending: Fleet's own rule.
+export const scriptRunsOn = (scriptName: string, platform: string) =>
+  /\.ps1$/i.test(scriptName) ? isWindows(platform) : !isWindows(platform) && !['ios', 'ipados', 'android', 'chrome'].includes(platform)
 
 export type GroupDetail = Group & {
   policy_ids: number[] | null
@@ -563,6 +638,53 @@ export type AgentProtection = {
 }
 export const useAgentProtection = () =>
   useQuery({ queryKey: ['agent_protection'], queryFn: () => api<AgentProtection>('GET', '/custom/agent_protection'), staleTime: 0 })
+
+// Configuration profiles: files that set up macOS or Windows over MDM. In Fleet free one goes to every device of its platform.
+export type Profile = {
+  profile_uuid: string; name: string; description: string; platform: string; identifier?: string; scope?: string; created_at: string; updated_at: string
+}
+export const useMdmOn = () => {
+  const config = useConfig()
+  const mdm = config.data?.mdm as { enabled_and_configured?: boolean; windows_enabled_and_configured?: boolean } | undefined
+  return { apple: !!mdm?.enabled_and_configured, windows: !!mdm?.windows_enabled_and_configured, loading: config.isPending, error: config.error }
+}
+export const useProfiles = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['profiles'],
+    enabled,
+    queryFn: async () => (await api<{ profiles: Profile[] | null }>('GET', withQuery('/configuration_profiles', { per_page: 1000 }))).profiles ?? [],
+  })
+export const useProfile = (uuid: string) => useQuery({ queryKey: ['profiles', uuid], queryFn: () => api<Profile>('GET', `/configuration_profiles/${encodeURIComponent(uuid)}`) })
+// Always text: Fleet refuses signed files.
+export const useProfileText = (uuid: string) =>
+  useQuery({ queryKey: ['profiles', uuid, 'text'], queryFn: () => apiText(withQuery(`/configuration_profiles/${encodeURIComponent(uuid)}`, { alt: 'media' })) })
+export type ProfileStatus = { verified: number; verifying: number; pending: number; failed: number }
+export const useProfileStatus = (uuid: string) =>
+  useQuery({
+    queryKey: ['profiles', uuid, 'status'],
+    queryFn: () => api<ProfileStatus>('GET', `/configuration_profiles/${encodeURIComponent(uuid)}/status`),
+    staleTime: 0,
+    refetchInterval: 30_000,
+  })
+export type ProfileFailure = { id: number; name: string; reason: string }
+export const PROFILE_FAILURES_SHOWN = 20
+// The devices a profile failed on, each with what the device said.
+export const useProfileFailures = (uuid: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['profiles', uuid, 'failures'],
+    enabled,
+    staleTime: 0,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<ProfileFailure[]> => {
+      const { hosts } = await api<{ hosts: Host[] | null }>('GET', withQuery('/hosts', { profile_uuid: uuid, profile_status: 'failed', per_page: PROFILE_FAILURES_SHOWN, order_key: 'display_name' }))
+      return Promise.all(
+        (hosts ?? []).map(async (h) => {
+          const { host } = await api<{ host: { mdm?: { profiles?: { profile_uuid: string; detail: string }[] | null } | null } }>('GET', `/hosts/${h.id}`)
+          return { id: h.id, name: h.display_name, reason: host.mdm?.profiles?.find((p) => p.profile_uuid === uuid)?.detail ?? '' }
+        }),
+      )
+    },
+  })
 
 export type HostAgentProtection = {
   applies: boolean

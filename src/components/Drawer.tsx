@@ -38,7 +38,7 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
       <nav
         aria-label="Main"
         inert={!open}
-        className={`fixed top-12 left-0 z-50 flex h-[calc(100%-3rem)] w-56 flex-col bg-gradient transition lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed top-12 left-0 z-50 flex h-[calc(100%-3rem)] w-56 flex-col bg-linear-to-b from-gradient to-white transition lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         {/* Inward curve where the drawer meets the overlay, like the content card's corner */}
         <span

@@ -17,6 +17,7 @@ const PAGES: Record<PagePath, Access> = {
   '/alerts': 'everyone',
   '/alerts/$id': 'everyone',
   '/script-runs/$executionId': 'everyone',
+  '/script-batches/$batchId': 'everyone',
 
   '/devices': 'everyone',
   '/devices/$id': 'everyone',
@@ -66,6 +67,10 @@ const PAGES: Record<PagePath, Access> = {
   '/settings/users/new': section('users'),
   '/settings/users/$id/edit': section('users'),
   '/settings/recovery-keys': section('recovery-keys'),
+  '/settings/profiles': section('profiles'),
+  '/settings/profiles/$id': section('profiles'),
+  '/settings/profiles/new': section('profiles'),
+  '/settings/profiles/$id/edit': section('profiles'),
 }
 
 export const allows = (access: Access, me?: Me) => access === 'everyone' || (access === 'editors' ? canEdit(me) : isAdmin(me))

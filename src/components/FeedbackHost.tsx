@@ -2,10 +2,11 @@ import { useState, useSyncExternalStore } from 'react'
 import { CircleAlert, CircleCheck, Copy, X } from 'lucide-react'
 import { Button } from './Button'
 import GroupPickerDialog from './GroupPickerDialog'
+import RunScriptDialog from './RunScriptDialog'
 import Modal, { ConfirmDialog, ModalActions, ModalDescription, ModalPresence, ModalTitle } from './Modal'
 import {
-  changeGroup, currentConfirm, currentMoving, currentSecret, currentToasts, runAction, setPending, setToasts, showSecret, subscribeConfirm, subscribeMoving,
-  subscribeSecret, subscribeToasts, toast,
+  askRunScript, changeGroup, currentConfirm, currentMoving, currentScripting, currentSecret, currentToasts, runAction, setPending, setToasts, showSecret,
+  subscribeConfirm, subscribeMoving, subscribeScripting, subscribeSecret, subscribeToasts, toast,
 } from '../utils/feedback'
 
 // Toasts, the confirm step and the other windows of utils/feedback, drawn once in Root.
@@ -13,6 +14,7 @@ export function FeedbackHost() {
   const list = useSyncExternalStore(subscribeToasts, currentToasts)
   const confirm = useSyncExternalStore(subscribeConfirm, currentConfirm)
   const moving = useSyncExternalStore(subscribeMoving, currentMoving)
+  const scripting = useSyncExternalStore(subscribeScripting, currentScripting)
   const secret = useSyncExternalStore(subscribeSecret, currentSecret)
   const [busy, setBusy] = useState(false)
 
@@ -50,6 +52,7 @@ export function FeedbackHost() {
       )}
       </ModalPresence>
       <ModalPresence>{moving && <GroupPickerDialog hostIds={moving} onClose={() => changeGroup(null)} />}</ModalPresence>
+      <ModalPresence>{scripting && <RunScriptDialog hostIds={scripting} onClose={() => askRunScript(null)} />}</ModalPresence>
       <ModalPresence>
       {secret && (
       <Modal open onClose={() => showSecret(null)}>

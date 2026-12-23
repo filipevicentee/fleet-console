@@ -37,6 +37,8 @@ type Props<T extends Row> = {
   // Menu in the header's last column, for the selected rows.
   bulkActions?: (selected: T[]) => MenuItem[]
   onRowClick?: (row: T) => void
+  // False for a row with nothing to open: a click then does nothing.
+  canOpen?: (row: T) => boolean
   loading?: boolean
   emptyTitle?: string
   emptyDescription?: string
@@ -75,6 +77,7 @@ export default function DataList<T extends Row>({
   rowActions,
   bulkActions,
   onRowClick,
+  canOpen = () => true,
   loading = false,
   emptyTitle = 'Nothing here',
   emptyDescription = 'No results were found.',
@@ -158,14 +161,15 @@ export default function DataList<T extends Row>({
               rows.map((row) => {
                 const id = getId(row)
                 const isPicked = picked.has(id)
+                const opens = onRowClick && canOpen(row)
                 return (
                   <div
                     key={String(id)}
                     role="row"
                     aria-selected={selectable ? isPicked : undefined}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onClick={opens ? () => onRowClick(row) : undefined}
                     onContextMenu={rowActions ? (e) => setMenu(menuAt(e, id, rowActions(row))) : undefined}
-                    className={`grid items-center border-b border-border text-sm text-text-1 transition last:border-b-0 ${isPicked ? 'bg-active/30' : menu?.row === id ? 'bg-hover' : 'hover:bg-hover'} ${onRowClick ? 'cursor-pointer' : ''}`}
+                    className={`grid items-center border-b border-border text-sm text-text-1 transition last:border-b-0 ${isPicked ? 'bg-active/30' : menu?.row === id ? 'bg-hover' : 'hover:bg-hover'} ${opens ? 'cursor-pointer' : ''}`}
                     style={{ gridTemplateColumns: template }}
                   >
                     {selectable && (

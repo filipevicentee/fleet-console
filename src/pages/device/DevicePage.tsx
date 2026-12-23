@@ -20,7 +20,7 @@ import { PAGE_SIZES } from '../../utils/pagination'
 import { softwareSource } from '../../utils/software'
 import PageLoading from '../../components/PageLoading'
 import RefetchButton from './RefetchButton'
-import { askCancelRun, canCancelWaiting, resultOf, runStartedBy } from '../scriptRuns'
+import { askCancelRun, canCancelWaiting, deviceRuns, resultOf, type DeviceRun } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
 import AgentProtectionCard from './AgentProtectionCard'
@@ -191,14 +191,15 @@ function SoftwareCard({ hostId }: { hostId: number }) {
 
 // Fleet's activity record has no exit code: each row reads its run's result (kept in the cache).
 function RunResultCell({ run }: { run: HostScriptActivity }) {
-  const result = useScriptResult(run.execution_id)
+  const result = useScriptResult(run.execution_id, !run.waiting && !run.canceled)
   if (run.waiting) return <Badge color="yellow">Waiting for the device</Badge>
+  if (run.canceled) return <Badge>Canceled</Badge>
   if (!result.data) return <span className="text-text-3">{result.error ? '-' : '…'}</span>
   const res = resultOf(result.data)
   return <Badge color={res.color}>{res.label}</Badge>
 }
 
-const runColumns: ColumnDef<HostScriptActivity & { started_by: string }>[] = [
+const runColumns: ColumnDef<DeviceRun>[] = [
   { key: 'created_at', label: 'When', width: '130px', format: 'relative' },
   { key: 'script_name', label: 'Script', width: 'minmax(170px, 1.5fr)' },
   { key: 'started_by', label: 'Started by', width: 'minmax(160px, 1.5fr)' },
@@ -211,23 +212,20 @@ function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string
   const ours = useScriptRuns()
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
-  const all = (activities.data ?? []).map((a) => {
-    const run = ours.data?.find((r) => r.execution_id === a.execution_id)
-    // A built-in script waiting for the device has no name in Fleet's own list.
-    return { ...a, ours: run, script_name: run?.script_name || a.script_name, started_by: run ? runStartedBy(run) : a.actor ?? (a.policy_name ? `Policy: ${a.policy_name}` : 'Fleet') }
-  })
+  const all = deviceRuns(activities.data ?? [], ours.data ?? [], hostId)
   const rows = all.slice((page - 1) * per, page * per)
-  const open = (r: (typeof all)[number]) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })
+  const open = (r: DeviceRun) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })
   return (
     <Card title="Script runs" link={{ label: 'All automatic runs', to: '/alerts', search: { tab: 'runs' } }}>
       <DataList
         rows={rows}
         columns={runColumns}
-        getId={(r) => r.execution_id}
+        getId={(r) => r.id}
         loading={activities.isPending}
         onRowClick={open}
+        canOpen={(r) => !r.canceled}
         rowActions={(r) => [
-          { label: 'Open', icon: ExternalLink, onSelect: () => open(r) },
+          { label: 'Open', icon: ExternalLink, disabled: r.canceled, onSelect: () => open(r) },
           ...(editable && r.waiting && canCancelWaiting(r.ours, r.saved)
             ? [{ label: 'Cancel run', icon: Ban, destructive: true, onSelect: () => askCancelRun({ hostId, hostName, executionId: r.execution_id, name: r.script_name, ours: r.ours }) }]
             : []),

@@ -61,6 +61,16 @@ export const changeGroup = (hostIds: number[] | null) => {
 export const subscribeMoving = subscribe(movingListeners)
 export const currentMoving = () => moving
 
+// The "Run script" window, for one device or several.
+let scripting: number[] | null = null
+const scriptingListeners = new Set<() => void>()
+export const askRunScript = (hostIds: number[] | null) => {
+  scripting = hostIds
+  scriptingListeners.forEach((l) => l())
+}
+export const subscribeScripting = subscribe(scriptingListeners)
+export const currentScripting = () => scripting
+
 // Something Fleet shows only once (an API-only user's key): stays until closed, with a copy button.
 type Secret = { title: string; text: string; note: string }
 let secret: Secret | null = null

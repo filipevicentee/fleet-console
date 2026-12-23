@@ -1,4 +1,4 @@
-import { Archive, Building2, KeyRound, MonitorCog, ShieldAlert, Settings2, ShieldCheck, Ticket, UsersRound, Webhook, type LucideIcon } from 'lucide-react'
+import { Archive, Building2, FileCog, KeyRound, MonitorCog, ShieldAlert, Settings2, ShieldCheck, Ticket, UsersRound, Webhook, type LucideIcon } from 'lucide-react'
 import type { Access } from '../utils/access'
 
 export type SettingsSection = {
@@ -16,6 +16,7 @@ export const settingsSections: SettingsSection[] = [
   { id: 'sso', title: 'Single sign-on', description: 'Sign in to Fleet with Google Workspace.', icon: KeyRound, access: 'admins' },
   { id: 'enroll-secrets', title: 'Enroll', description: 'Enroll secrets, the group each puts devices in, and the command that builds an installer.', icon: Ticket, access: 'editors' },
   { id: 'mdm', title: 'MDM', description: "Apple's push certificate and Windows MDM.", icon: ShieldCheck, access: 'admins' },
+  { id: 'profiles', title: 'Configuration profiles', description: 'Files that set up macOS and Windows over MDM.', icon: FileCog, access: 'admins' },
   { id: 'agent-protection', title: 'Agent protection', description: 'Windows: put the agent back when someone removes it, and keep MDM connected.', icon: ShieldAlert, access: 'admins' },
   { id: 'agent-options', title: 'Agent options', description: 'How often agents check in, and how long a script may run.', icon: MonitorCog, access: 'admins' },
   { id: 'webhooks', title: 'Webhooks', description: 'Alerts when devices go offline, and failing policies sent elsewhere.', icon: Webhook, access: 'admins' },

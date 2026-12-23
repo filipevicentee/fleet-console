@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { Network, RefreshCw } from 'lucide-react'
+import { FileTerminal, Network, RefreshCw, Trash2 } from 'lucide-react'
+import { deleteHosts } from '../api/actions'
 import { canEdit, useMe } from '../api/auth'
 import { hostSearchText } from '../api/fleet'
 import type { ColumnDef } from '../components/DataList'
@@ -8,7 +9,7 @@ import { refetchDevices, useDeviceActions, useDeviceList, type Device } from '..
 import { clientList } from '../utils/clientList'
 import { contains, LAST_OPTIONS, matchesTime, OVER_OPTIONS, type FilterField, type Matchers } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
-import { changeGroup } from '../utils/feedback'
+import { askRunScript, changeGroup, confirmAction } from '../utils/feedback'
 
 const route = getRouteApi('/devices/')
 
@@ -30,6 +31,23 @@ const columns: ColumnDef<Device>[] = [
   },
   { key: 'seen_time', label: 'Last Contact', width: 'minmax(150px, 1fr)', format: 'relative' },
 ]
+
+const names = (list: Device[]) => {
+  const shown = list.slice(0, 8).map((d) => d.display_name)
+  return list.length > shown.length ? `${shown.join(', ')} and ${list.length - shown.length} more` : shown.join(', ')
+}
+function askDelete(list: Device[]) {
+  const one = list.length === 1
+  confirmAction({
+    title: one ? `Delete ${list[0].display_name}?` : `Delete ${list.length} devices?`,
+    description: one
+      ? 'It is removed from Fleet and its recovery key goes to the archive. If its agent is still installed, it comes back as a new device.'
+      : `${names(list)}. They are removed from Fleet and their recovery keys go to the archive. A device whose agent is still installed comes back as a new device.`,
+    confirmLabel: 'Delete',
+    run: () => deleteHosts(list.map((d) => d.id)),
+    done: one ? `${list[0].display_name} deleted.` : `${list.length} devices deleted.`,
+  })
+}
 
 const NO_GROUP = 'none'
 const NO_USER = '' // cannot be typed in the field
@@ -76,8 +94,14 @@ export default function DevicesPage() {
       emptyHint="Devices show here once they enroll."
       rowActions={rowActions}
       bulkActions={(sel) => [
-        ...(editable ? [{ label: 'Change group', icon: Network, onSelect: () => changeGroup(sel.map((d) => d.id)) }] : []),
+        ...(editable
+          ? [
+              { label: 'Change group', icon: Network, onSelect: () => changeGroup(sel.map((d) => d.id)) },
+              { label: 'Run script', icon: FileTerminal, onSelect: () => askRunScript(sel.map((d) => d.id)) },
+            ]
+          : []),
         { label: 'Refetch', icon: RefreshCw, onSelect: () => refetchDevices(sel.map((d) => d.id)) },
+        ...(editable ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDelete(sel) }] : []),
       ]}
     />
   )
