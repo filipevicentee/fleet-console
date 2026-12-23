@@ -38,6 +38,11 @@ const PAGES: Record<PagePath, Access> = {
   '/scripts/new': 'editors',
   '/scripts/$id/edit': 'editors',
 
+  '/reports': 'editors',
+  '/reports/$id': 'editors',
+  '/reports/new': 'editors',
+  '/reports/$id/edit': 'editors',
+
   '/app-catalog': 'editors',
   '/app-catalog/$id': 'editors',
   '/app-catalog/new': 'editors',
@@ -47,6 +52,9 @@ const PAGES: Record<PagePath, Access> = {
   '/software/titles/$id': 'everyone',
   '/software/os/$id': 'everyone',
   '/software/vulnerabilities/$cve': 'everyone',
+
+  '/logs': 'editors',
+  '/account': 'everyone',
 
   '/settings': 'editors', // shows only the sections the person may open
   '/settings/$section': 'admins', // decided per section, in pageAccess

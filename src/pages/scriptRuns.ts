@@ -1,5 +1,7 @@
 import type { BadgeColor } from '../components/Badge'
+import { cancelRun } from '../api/actions'
 import type { ScriptResult, ScriptRun } from '../api/fleet'
+import { confirmAction } from '../utils/feedback'
 
 // Who started one of our fork's runs.
 export function runStartedBy(r: ScriptRun) {
@@ -45,3 +47,31 @@ export const STARTED_BY_FILTERS = [
   { value: 'device', label: "The device's user" },
   { value: 'system', label: 'Fleet, as a follow-up' },
 ] as const
+
+// A lock and an erase are withdrawn next to the device's name instead: that knows whether the device has it already.
+const OWN_WITHDRAW = ['builtin:lock-device', 'builtin:lock-restore', 'builtin:erase-device']
+export const canCancel = (r: ScriptRun) => !r.finished_at && r.host_exists && !OWN_WITHDRAW.includes(r.script)
+// For a run from Fleet's own lists. One our list does not have (yet) may be a lock another admin has just
+// asked for, so it can only be canceled when it is surely something else: a saved script.
+export const canCancelWaiting = (ours: ScriptRun | undefined, saved: boolean) => (ours ? canCancel(ours) : saved)
+
+// ours: our fork's own record of the run; a saved script someone ran on one device has none.
+export function askCancelRun({ hostId, hostName, executionId, name, ours, onDone }: {
+  hostId: number; hostName: string; executionId: string; name: string; ours?: ScriptRun; onDone?: () => void
+}) {
+  const already = ours?.script === 'builtin:change-password'
+    ? 'If the device already has it, the password still changes and Fleet will not know the new one: change it again then.'
+    : 'If the device already has it, it still finishes, and Fleet ignores the result.'
+  const policy = ours?.source === 'policy' ? ` For the policy "${ours.policy_name}", Fleet does not try again on this device until it passes and then fails again.` : ''
+  confirmAction({
+    title: `Cancel "${name}" on ${hostName}?`,
+    description: `The device will not be asked to run it. ${already}${policy}`,
+    confirmLabel: 'Cancel run',
+    keepLabel: 'Keep it',
+    run: async () => {
+      await cancelRun(hostId, executionId)
+      onDone?.()
+    },
+    done: 'Run canceled.',
+  })
+}

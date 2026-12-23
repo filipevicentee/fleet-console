@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, skipToken, useQueries, useQuery } from '@tanstack/react-query'
 import { api, ApiError, apiText, withQuery } from './client'
 import { isFetching, REFETCH_POLL_MS } from '../utils/refetch'
 
@@ -27,13 +27,17 @@ export type HostDetails = Host & {
   gigs_disk_space_available: number
   gigs_total_disk_space: number
   primary_ip: string
+  public_ip: string
+  primary_mac: string
+  last_restarted_at: string
+  batteries?: { cycle_count: number; health: string }[] | null
   orbit_version: string | null
   osquery_version: string
   last_enrolled_at: string
   refetch_requested: boolean
   mdm?: { enrollment_status: string | null } | null
   policies?: { id: number; name: string; response: 'pass' | 'fail' | '' }[] | null
-  users?: { username: string; uid: number; type: string }[] | null
+  users?: { username: string; uid: number; type: string; groupname: string }[] | null
 }
 
 export const isWindows = (platform: string) => platform === 'windows'
@@ -209,18 +213,46 @@ export const useScripts = () =>
   useQuery({ queryKey: ['scripts'], queryFn: async () => (await api<{ scripts: Script[] | null }>('GET', withQuery('/scripts', { per_page: 1000 }))).scripts ?? [] })
 
 export type FleetUser = { id: number; name: string; email: string; global_role: string | null; api_only: boolean; sso_enabled: boolean }
-export type Invite = { id: number; name: string; email: string; global_role: string | null; sso_enabled: boolean }
 export const useUsers = () =>
+  useQuery({ queryKey: ['users'], queryFn: async () => (await api<{ users: FleetUser[] | null }>('GET', '/users')).users ?? [] })
+
+// What people (and Fleet itself) did: Fleet's activity feed, which our fork writes its own actions to as well.
+export type LogEntry = {
+  id: number; created_at: string; type: string; details?: Record<string, unknown> | null; fleet_initiated?: boolean
+  actor_id?: number | null; actor_full_name?: string | null; actor_email?: string | null
+}
+const LOG_PART = 2000
+// All of it, newest first: Fleet's own search only knows who did it. Read in parts.
+export const useLogs = () =>
   useQuery({
-    queryKey: ['users'],
+    queryKey: ['logs'],
     queryFn: async () => {
-      const [u, i] = await Promise.all([
-        api<{ users: FleetUser[] | null }>('GET', '/users'),
-        api<{ invites: Invite[] | null }>('GET', '/invites').catch(() => ({ invites: [] })),
-      ])
-      return { users: u.users ?? [], invites: i.invites ?? [] }
+      const all = new Map<number, LogEntry>()
+      for (let page = 0; ; page++) {
+        const part = (await api<{ activities: LogEntry[] | null }>('GET', withQuery('/activities', { page, per_page: LOG_PART, order_key: 'id', order_direction: 'desc' }))).activities ?? []
+        for (const e of part) all.set(e.id, e) // an entry made meanwhile moves the parts along by one
+        if (part.length < LOG_PART) return [...all.values()].sort((a, b) => b.id - a.id)
+      }
     },
+    staleTime: 0,
+    // A long log is only read again when the page is opened.
+    refetchInterval: (q) => ((q.state.data?.length ?? 0) < LOG_PART ? 60_000 : false),
   })
+
+// Saved questions to devices. Our console only asks them live; Fleet can also repeat them (interval, 0 = never).
+export type Report = {
+  id: number; name: string; description: string; query: string; platform: string; interval: number
+  author_name: string; author_email: string; created_at: string; updated_at: string
+}
+export const useReports = () =>
+  useQuery({ queryKey: ['reports'], queryFn: async () => (await api<{ reports: Report[] | null }>('GET', withQuery('/reports', { order_key: 'name', order_direction: 'asc' }))).reports ?? [] })
+export const useReport = (id: number) =>
+  useQuery({ queryKey: ['reports', id], queryFn: async () => (await api<{ report: Report }>('GET', `/reports/${id}`)).report })
+
+export type ReportAnswer = { host_id: number; rows: Record<string, string>[] | null; error: string | null }
+export type ReportRun = { query: string; asked: number[]; results: ReportAnswer[]; at: string }
+// The last answers, kept for a while so that a look at a device and back does not ask again.
+export const useReportAnswers = (id: number) => useQuery<ReportRun>({ queryKey: ['report_run', id], queryFn: skipToken, staleTime: Infinity }).data
 
 // Fleet's whole configuration; the settings pages read their fields from it.
 export type FleetConfig = Record<string, unknown>
@@ -422,10 +454,15 @@ export const useOpenCount = () =>
   useQuery({ queryKey: ['notifications', 'count'], queryFn: async () => (await api<{ open: number }>('GET', '/custom/notifications/count')).open, refetchInterval: 60_000 })
 
 export type ScriptRun = {
-  id: number; host_id: number; host_name: string; host_exists: boolean; script_name: string; source: 'policy' | 'system' | 'user' | 'device'
+  id: number; host_id: number; host_name: string; host_exists: boolean; script: string; script_name: string; source: 'policy' | 'system' | 'user' | 'device'
   policy_id?: number; policy_name?: string; user_email?: string; execution_id: string; queued_at: string; finished_at?: string; exit_code: number | null
 }
-const readScriptRuns = async (beforeId?: number) => (await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { before_id: beforeId }))).runs ?? []
+// Runs canceled in this window: our server notices a canceled run only a few minutes later.
+const canceledHere = new Map<string, string>()
+export const runCanceled = (executionId: string) => canceledHere.set(executionId, new Date().toISOString())
+const withCanceled = (r: ScriptRun) => (!r.finished_at && canceledHere.has(r.execution_id) ? { ...r, finished_at: canceledHere.get(r.execution_id) } : r)
+
+const readScriptRuns = async (beforeId?: number) => ((await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { before_id: beforeId }))).runs ?? []).map(withCanceled)
 export const allScriptRuns = () => readOn(readScriptRuns)
 export const useScriptRuns = () => useQuery({ queryKey: ['script_runs'], queryFn: () => readScriptRuns(), refetchInterval: 60_000 })
 
@@ -442,6 +479,7 @@ export const useScriptResult = (executionId: string) =>
 // the ones still waiting for it.
 export type HostScriptActivity = {
   execution_id: string; script_name: string; created_at: string; actor: string | null; policy_name: string | null; waiting: boolean
+  saved: boolean // a script saved in Fleet: only those have a name while they wait, a built-in one (a lock, say) has none
 }
 type RanScriptActivity = {
   created_at: string; actor_full_name?: string | null; actor_email?: string | null; type: string
@@ -461,6 +499,7 @@ export const useHostScriptActivities = (hostId: number) =>
           .map((a) => ({
             execution_id: a.details!.script_execution_id!,
             script_name: a.details?.script_name || 'Script',
+            saved: !!a.details?.script_name,
             created_at: a.created_at,
             actor: a.actor_full_name || a.actor_email || null,
             policy_name: a.details?.policy_name ?? null,
@@ -498,7 +537,7 @@ export const useBuiltinPolicyIds = () =>
 export const usePolicyRuns = (policyId: number) =>
   useQuery({
     queryKey: ['script_runs', 'policy', policyId],
-    queryFn: async () => (await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { policy_id: policyId }))).runs ?? [],
+    queryFn: async () => ((await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { policy_id: policyId }))).runs ?? []).map(withCanceled),
   })
 
 export const useScript = (id: number) =>

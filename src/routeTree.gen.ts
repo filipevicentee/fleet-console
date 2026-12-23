@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LogsRouteImport } from './routes/logs'
 import { Route as AlertsIndexRouteImport } from './routes/alerts.index'
 import { Route as AlertsIdRouteImport } from './routes/alerts.$id'
 import { Route as AppCatalogIndexRouteImport } from './routes/app-catalog.index'
@@ -21,6 +23,8 @@ import { Route as GroupsNewRouteImport } from './routes/groups.new'
 import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
 import { Route as PoliciesBuiltInRouteImport } from './routes/policies.built-in'
 import { Route as PoliciesNewRouteImport } from './routes/policies.new'
+import { Route as ReportsIndexRouteImport } from './routes/reports.index'
+import { Route as ReportsNewRouteImport } from './routes/reports.new'
 import { Route as ScriptRunsExecutionIdRouteImport } from './routes/script-runs.$executionId'
 import { Route as ScriptsIndexRouteImport } from './routes/scripts.index'
 import { Route as ScriptsNewRouteImport } from './routes/scripts.new'
@@ -36,6 +40,8 @@ import { Route as GroupsIdIndexRouteImport } from './routes/groups.$id.index'
 import { Route as GroupsIdEditRouteImport } from './routes/groups.$id.edit'
 import { Route as PoliciesIdIndexRouteImport } from './routes/policies.$id.index'
 import { Route as PoliciesIdEditRouteImport } from './routes/policies.$id.edit'
+import { Route as ReportsIdIndexRouteImport } from './routes/reports.$id.index'
+import { Route as ReportsIdEditRouteImport } from './routes/reports.$id.edit'
 import { Route as ScriptsIdIndexRouteImport } from './routes/scripts.$id.index'
 import { Route as ScriptsIdEditRouteImport } from './routes/scripts.$id.edit'
 import { Route as SettingsEnrollSecretsIndexRouteImport } from './routes/settings.enroll-secrets.index'
@@ -54,9 +60,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LogsRoute = LogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AlertsIndexRoute = AlertsIndexRouteImport.update({
@@ -107,6 +123,16 @@ const PoliciesBuiltInRoute = PoliciesBuiltInRouteImport.update({
 const PoliciesNewRoute = PoliciesNewRouteImport.update({
   id: '/policies/new',
   path: '/policies/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsIndexRoute = ReportsIndexRouteImport.update({
+  id: '/reports/',
+  path: '/reports/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsNewRoute = ReportsNewRouteImport.update({
+  id: '/reports/new',
+  path: '/reports/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScriptRunsExecutionIdRoute = ScriptRunsExecutionIdRouteImport.update({
@@ -184,6 +210,16 @@ const PoliciesIdEditRoute = PoliciesIdEditRouteImport.update({
   path: '/policies/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsIdIndexRoute = ReportsIdIndexRouteImport.update({
+  id: '/reports/$id/',
+  path: '/reports/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsIdEditRoute = ReportsIdEditRouteImport.update({
+  id: '/reports/$id/edit',
+  path: '/reports/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScriptsIdIndexRoute = ScriptsIdIndexRouteImport.update({
   id: '/scripts/$id/',
   path: '/scripts/$id/',
@@ -251,12 +287,15 @@ const SettingsUsersIdEditRoute = SettingsUsersIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/logs': typeof LogsRoute
   '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/groups/new': typeof GroupsNewRoute
   '/policies/built-in': typeof PoliciesBuiltInRoute
   '/policies/new': typeof PoliciesNewRoute
+  '/reports/new': typeof ReportsNewRoute
   '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
   '/settings/$section': typeof SettingsSectionRoute
@@ -266,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/devices/': typeof DevicesIndexRoute
   '/groups/': typeof GroupsIndexRoute
   '/policies/': typeof PoliciesIndexRoute
+  '/reports/': typeof ReportsIndexRoute
   '/scripts/': typeof ScriptsIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/software/': typeof SoftwareIndexRoute
@@ -273,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
   '/policies/$id/edit': typeof PoliciesIdEditRoute
+  '/reports/$id/edit': typeof ReportsIdEditRoute
   '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
@@ -283,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/devices/$id/': typeof DevicesIdIndexRoute
   '/groups/$id/': typeof GroupsIdIndexRoute
   '/policies/$id/': typeof PoliciesIdIndexRoute
+  '/reports/$id/': typeof ReportsIdIndexRoute
   '/scripts/$id/': typeof ScriptsIdIndexRoute
   '/settings/enroll-secrets/': typeof SettingsEnrollSecretsIndexRoute
   '/settings/users/': typeof SettingsUsersIndexRoute
@@ -292,12 +334,15 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/logs': typeof LogsRoute
   '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/groups/new': typeof GroupsNewRoute
   '/policies/built-in': typeof PoliciesBuiltInRoute
   '/policies/new': typeof PoliciesNewRoute
+  '/reports/new': typeof ReportsNewRoute
   '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
   '/settings/$section': typeof SettingsSectionRoute
@@ -307,6 +352,7 @@ export interface FileRoutesByTo {
   '/devices': typeof DevicesIndexRoute
   '/groups': typeof GroupsIndexRoute
   '/policies': typeof PoliciesIndexRoute
+  '/reports': typeof ReportsIndexRoute
   '/scripts': typeof ScriptsIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/software': typeof SoftwareIndexRoute
@@ -314,6 +360,7 @@ export interface FileRoutesByTo {
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
   '/policies/$id/edit': typeof PoliciesIdEditRoute
+  '/reports/$id/edit': typeof ReportsIdEditRoute
   '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
@@ -324,6 +371,7 @@ export interface FileRoutesByTo {
   '/devices/$id': typeof DevicesIdIndexRoute
   '/groups/$id': typeof GroupsIdIndexRoute
   '/policies/$id': typeof PoliciesIdIndexRoute
+  '/reports/$id': typeof ReportsIdIndexRoute
   '/scripts/$id': typeof ScriptsIdIndexRoute
   '/settings/enroll-secrets': typeof SettingsEnrollSecretsIndexRoute
   '/settings/users': typeof SettingsUsersIndexRoute
@@ -334,12 +382,15 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/logs': typeof LogsRoute
   '/alerts/$id': typeof AlertsIdRoute
   '/app-catalog/new': typeof AppCatalogNewRoute
   '/groups/new': typeof GroupsNewRoute
   '/policies/built-in': typeof PoliciesBuiltInRoute
   '/policies/new': typeof PoliciesNewRoute
+  '/reports/new': typeof ReportsNewRoute
   '/script-runs/$executionId': typeof ScriptRunsExecutionIdRoute
   '/scripts/new': typeof ScriptsNewRoute
   '/settings/$section': typeof SettingsSectionRoute
@@ -349,6 +400,7 @@ export interface FileRoutesById {
   '/devices/': typeof DevicesIndexRoute
   '/groups/': typeof GroupsIndexRoute
   '/policies/': typeof PoliciesIndexRoute
+  '/reports/': typeof ReportsIndexRoute
   '/scripts/': typeof ScriptsIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/software/': typeof SoftwareIndexRoute
@@ -356,6 +408,7 @@ export interface FileRoutesById {
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
   '/policies/$id/edit': typeof PoliciesIdEditRoute
+  '/reports/$id/edit': typeof ReportsIdEditRoute
   '/scripts/$id/edit': typeof ScriptsIdEditRoute
   '/settings/enroll-secrets/new': typeof SettingsEnrollSecretsNewRoute
   '/settings/users/new': typeof SettingsUsersNewRoute
@@ -366,6 +419,7 @@ export interface FileRoutesById {
   '/devices/$id/': typeof DevicesIdIndexRoute
   '/groups/$id/': typeof GroupsIdIndexRoute
   '/policies/$id/': typeof PoliciesIdIndexRoute
+  '/reports/$id/': typeof ReportsIdIndexRoute
   '/scripts/$id/': typeof ScriptsIdIndexRoute
   '/settings/enroll-secrets/': typeof SettingsEnrollSecretsIndexRoute
   '/settings/users/': typeof SettingsUsersIndexRoute
@@ -377,12 +431,15 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/login'
+    | '/logs'
     | '/alerts/$id'
     | '/app-catalog/new'
     | '/groups/new'
     | '/policies/built-in'
     | '/policies/new'
+    | '/reports/new'
     | '/script-runs/$executionId'
     | '/scripts/new'
     | '/settings/$section'
@@ -392,6 +449,7 @@ export interface FileRouteTypes {
     | '/devices/'
     | '/groups/'
     | '/policies/'
+    | '/reports/'
     | '/scripts/'
     | '/settings/'
     | '/software/'
@@ -399,6 +457,7 @@ export interface FileRouteTypes {
     | '/devices/$id/edit'
     | '/groups/$id/edit'
     | '/policies/$id/edit'
+    | '/reports/$id/edit'
     | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
@@ -409,6 +468,7 @@ export interface FileRouteTypes {
     | '/devices/$id/'
     | '/groups/$id/'
     | '/policies/$id/'
+    | '/reports/$id/'
     | '/scripts/$id/'
     | '/settings/enroll-secrets/'
     | '/settings/users/'
@@ -418,12 +478,15 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/login'
+    | '/logs'
     | '/alerts/$id'
     | '/app-catalog/new'
     | '/groups/new'
     | '/policies/built-in'
     | '/policies/new'
+    | '/reports/new'
     | '/script-runs/$executionId'
     | '/scripts/new'
     | '/settings/$section'
@@ -433,6 +496,7 @@ export interface FileRouteTypes {
     | '/devices'
     | '/groups'
     | '/policies'
+    | '/reports'
     | '/scripts'
     | '/settings'
     | '/software'
@@ -440,6 +504,7 @@ export interface FileRouteTypes {
     | '/devices/$id/edit'
     | '/groups/$id/edit'
     | '/policies/$id/edit'
+    | '/reports/$id/edit'
     | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
@@ -450,6 +515,7 @@ export interface FileRouteTypes {
     | '/devices/$id'
     | '/groups/$id'
     | '/policies/$id'
+    | '/reports/$id'
     | '/scripts/$id'
     | '/settings/enroll-secrets'
     | '/settings/users'
@@ -459,12 +525,15 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/login'
+    | '/logs'
     | '/alerts/$id'
     | '/app-catalog/new'
     | '/groups/new'
     | '/policies/built-in'
     | '/policies/new'
+    | '/reports/new'
     | '/script-runs/$executionId'
     | '/scripts/new'
     | '/settings/$section'
@@ -474,6 +543,7 @@ export interface FileRouteTypes {
     | '/devices/'
     | '/groups/'
     | '/policies/'
+    | '/reports/'
     | '/scripts/'
     | '/settings/'
     | '/software/'
@@ -481,6 +551,7 @@ export interface FileRouteTypes {
     | '/devices/$id/edit'
     | '/groups/$id/edit'
     | '/policies/$id/edit'
+    | '/reports/$id/edit'
     | '/scripts/$id/edit'
     | '/settings/enroll-secrets/new'
     | '/settings/users/new'
@@ -491,6 +562,7 @@ export interface FileRouteTypes {
     | '/devices/$id/'
     | '/groups/$id/'
     | '/policies/$id/'
+    | '/reports/$id/'
     | '/scripts/$id/'
     | '/settings/enroll-secrets/'
     | '/settings/users/'
@@ -501,12 +573,15 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   LoginRoute: typeof LoginRoute
+  LogsRoute: typeof LogsRoute
   AlertsIdRoute: typeof AlertsIdRoute
   AppCatalogNewRoute: typeof AppCatalogNewRoute
   GroupsNewRoute: typeof GroupsNewRoute
   PoliciesBuiltInRoute: typeof PoliciesBuiltInRoute
   PoliciesNewRoute: typeof PoliciesNewRoute
+  ReportsNewRoute: typeof ReportsNewRoute
   ScriptRunsExecutionIdRoute: typeof ScriptRunsExecutionIdRoute
   ScriptsNewRoute: typeof ScriptsNewRoute
   SettingsSectionRoute: typeof SettingsSectionRoute
@@ -516,6 +591,7 @@ export interface RootRouteChildren {
   DevicesIndexRoute: typeof DevicesIndexRoute
   GroupsIndexRoute: typeof GroupsIndexRoute
   PoliciesIndexRoute: typeof PoliciesIndexRoute
+  ReportsIndexRoute: typeof ReportsIndexRoute
   ScriptsIndexRoute: typeof ScriptsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SoftwareIndexRoute: typeof SoftwareIndexRoute
@@ -523,6 +599,7 @@ export interface RootRouteChildren {
   DevicesIdEditRoute: typeof DevicesIdEditRoute
   GroupsIdEditRoute: typeof GroupsIdEditRoute
   PoliciesIdEditRoute: typeof PoliciesIdEditRoute
+  ReportsIdEditRoute: typeof ReportsIdEditRoute
   ScriptsIdEditRoute: typeof ScriptsIdEditRoute
   SettingsEnrollSecretsNewRoute: typeof SettingsEnrollSecretsNewRoute
   SettingsUsersNewRoute: typeof SettingsUsersNewRoute
@@ -533,6 +610,7 @@ export interface RootRouteChildren {
   DevicesIdIndexRoute: typeof DevicesIdIndexRoute
   GroupsIdIndexRoute: typeof GroupsIdIndexRoute
   PoliciesIdIndexRoute: typeof PoliciesIdIndexRoute
+  ReportsIdIndexRoute: typeof ReportsIdIndexRoute
   ScriptsIdIndexRoute: typeof ScriptsIdIndexRoute
   SettingsEnrollSecretsIndexRoute: typeof SettingsEnrollSecretsIndexRoute
   SettingsUsersIndexRoute: typeof SettingsUsersIndexRoute
@@ -550,11 +628,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logs': {
+      id: '/logs'
+      path: '/logs'
+      fullPath: '/logs'
+      preLoaderRoute: typeof LogsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/alerts/': {
@@ -625,6 +717,20 @@ declare module '@tanstack/react-router' {
       path: '/policies/new'
       fullPath: '/policies/new'
       preLoaderRoute: typeof PoliciesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports/': {
+      id: '/reports/'
+      path: '/reports'
+      fullPath: '/reports/'
+      preLoaderRoute: typeof ReportsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports/new': {
+      id: '/reports/new'
+      path: '/reports/new'
+      fullPath: '/reports/new'
+      preLoaderRoute: typeof ReportsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/script-runs/$executionId': {
@@ -732,6 +838,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports/$id/': {
+      id: '/reports/$id/'
+      path: '/reports/$id'
+      fullPath: '/reports/$id/'
+      preLoaderRoute: typeof ReportsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports/$id/edit': {
+      id: '/reports/$id/edit'
+      path: '/reports/$id/edit'
+      fullPath: '/reports/$id/edit'
+      preLoaderRoute: typeof ReportsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scripts/$id/': {
       id: '/scripts/$id/'
       path: '/scripts/$id'
@@ -821,12 +941,15 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   LoginRoute: LoginRoute,
+  LogsRoute: LogsRoute,
   AlertsIdRoute: AlertsIdRoute,
   AppCatalogNewRoute: AppCatalogNewRoute,
   GroupsNewRoute: GroupsNewRoute,
   PoliciesBuiltInRoute: PoliciesBuiltInRoute,
   PoliciesNewRoute: PoliciesNewRoute,
+  ReportsNewRoute: ReportsNewRoute,
   ScriptRunsExecutionIdRoute: ScriptRunsExecutionIdRoute,
   ScriptsNewRoute: ScriptsNewRoute,
   SettingsSectionRoute: SettingsSectionRoute,
@@ -836,6 +959,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevicesIndexRoute: DevicesIndexRoute,
   GroupsIndexRoute: GroupsIndexRoute,
   PoliciesIndexRoute: PoliciesIndexRoute,
+  ReportsIndexRoute: ReportsIndexRoute,
   ScriptsIndexRoute: ScriptsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SoftwareIndexRoute: SoftwareIndexRoute,
@@ -843,6 +967,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevicesIdEditRoute: DevicesIdEditRoute,
   GroupsIdEditRoute: GroupsIdEditRoute,
   PoliciesIdEditRoute: PoliciesIdEditRoute,
+  ReportsIdEditRoute: ReportsIdEditRoute,
   ScriptsIdEditRoute: ScriptsIdEditRoute,
   SettingsEnrollSecretsNewRoute: SettingsEnrollSecretsNewRoute,
   SettingsUsersNewRoute: SettingsUsersNewRoute,
@@ -853,6 +978,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevicesIdIndexRoute: DevicesIdIndexRoute,
   GroupsIdIndexRoute: GroupsIdIndexRoute,
   PoliciesIdIndexRoute: PoliciesIdIndexRoute,
+  ReportsIdIndexRoute: ReportsIdIndexRoute,
   ScriptsIdIndexRoute: ScriptsIdIndexRoute,
   SettingsEnrollSecretsIndexRoute: SettingsEnrollSecretsIndexRoute,
   SettingsUsersIndexRoute: SettingsUsersIndexRoute,

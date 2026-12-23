@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ModalPresence } from '../../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
-import { Check, Download, ExternalLink } from 'lucide-react'
+import { Ban, Check, Download, ExternalLink } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
 import { allNotifications, allScriptRuns, hostSearchText, useAllHosts, useAutomation, useNotificationLists, useScriptRuns, type ScriptRun } from '../../api/fleet'
 import Badge from '../../components/Badge'
@@ -15,7 +15,7 @@ import { LAST_OPTIONS, matchesFilters, matchesTime, type FilterField, type Filte
 import { markDone, setAutomationEnabled } from '../../api/actions'
 import { confirmAction, runAction } from '../../utils/feedback'
 import InstallOnDeviceDialog from './InstallOnDeviceDialog'
-import { forkRunResult, matchesResult, RESULT_FILTERS, runStartedBy, STARTED_BY_FILTERS } from '../scriptRuns'
+import { askCancelRun, canCancel, forkRunResult, matchesResult, RESULT_FILTERS, runStartedBy, STARTED_BY_FILTERS } from '../scriptRuns'
 import type { AlertsSearch } from './alertsSearch'
 import { isNotificationType, sentence, severityOf, SEVERITY_BADGE, STATES, statusText, TYPE_LABELS, type Notification } from './notificationTypes'
 
@@ -130,6 +130,7 @@ export default function AlertsPage() {
 
   if (tab === 'runs') {
     const { rows, total } = clientList(runs.data ?? [], search, deviceText, runMatchers)
+    const open = (r: ScriptRun) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })
     return (
       <ListPage
         title="Alerts"
@@ -171,7 +172,13 @@ export default function AlertsPage() {
         error={runs.error}
         noun="runs"
         emptyHint="Scripts that run because a device failed a policy, and the built-in scripts, are listed here."
-        onRowClick={(r) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })}
+        onRowClick={open}
+        rowActions={(r) => [
+          { label: 'Open', icon: ExternalLink, onSelect: () => open(r) },
+          ...(editable && canCancel(r)
+            ? [{ label: 'Cancel run', icon: Ban, destructive: true, onSelect: () => askCancelRun({ hostId: r.host_id, hostName: r.host_name, executionId: r.execution_id, name: r.script_name, ours: r }) }]
+            : []),
+        ]}
       />
     )
   }

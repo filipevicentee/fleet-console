@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { KeyRound, LogOut } from 'lucide-react'
+import { CircleUserRound, KeyRound, LogOut } from 'lucide-react'
 import { logout, useMe } from '../api/auth'
 import { getToken } from '../api/client'
 import { toast } from '../utils/feedback'
@@ -9,7 +9,7 @@ import ActionMenu from './ActionMenu'
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'
 
-// The avatar in the top bar: who is signed in, their API key, and Sign out.
+// The avatar in the top bar: who is signed in, their account, their API key, and Sign out.
 export default function UserMenu() {
   const { data: me } = useMe()
   const navigate = useNavigate()
@@ -39,6 +39,7 @@ export default function UserMenu() {
         )
       }
       items={[
+        { label: 'My account', icon: CircleUserRound, onSelect: () => navigate({ to: '/account' }) },
         { label: 'Copy API key', icon: KeyRound, onSelect: copyKey },
         { label: 'Sign out', icon: LogOut, onSelect: signOut },
       ]}

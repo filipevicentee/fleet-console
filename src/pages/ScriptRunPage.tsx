@@ -1,11 +1,14 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
+import { Ban } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { canEdit, useMe } from '../api/auth'
 import { useHostScriptActivities, useScriptResult, useScriptRuns, useScripts, type ScriptRun } from '../api/fleet'
 import Badge from '../components/Badge'
+import { Button } from '../components/Button'
 import Card from '../components/Card'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
 import { formatDateTime, formatRelative } from '../utils/format'
-import { resultOf, runStartedBy } from './scriptRuns'
+import { askCancelRun, canCancelWaiting, resultOf, runStartedBy } from './scriptRuns'
 
 const route = getRouteApi('/script-runs/$executionId')
 
@@ -14,6 +17,8 @@ const seconds = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min $
 export default function ScriptRunPage() {
   const { executionId } = route.useParams()
   const { name } = route.useSearch()
+  const navigate = route.useNavigate()
+  const { data: me } = useMe()
   const result = useScriptResult(executionId)
   const runs = useScriptRuns()
   const scripts = useScripts()
@@ -22,7 +27,9 @@ export default function ScriptRunPage() {
   const r = result.data
   const activities = useHostScriptActivities(r?.host_id ?? 0)
   const activity = activities.data?.find((a) => a.execution_id === executionId)
-  const deviceCrumb = r ? { label: r.hostname || `Device ${r.host_id}`, to: '/devices/$id' as const, params: { id: String(r.host_id) } } : null
+  // Our own list knows the name IT gave the device, Fleet's result only the device's own.
+  const hostName = ours?.host_name || r?.hostname || `Device ${r?.host_id}`
+  const deviceCrumb = r ? { label: hostName, to: '/devices/$id' as const, params: { id: String(r.host_id) } } : null
   const crumb = [{ label: 'Devices', to: '/devices' as const }, ...(deviceCrumb ? [deviceCrumb] : [])]
   if (!r) return <DetailState crumb={crumb} query={result} noun="script run" />
 
@@ -32,6 +39,7 @@ export default function ScriptRunPage() {
   // Fleet's own label already carries the exit code, shown on its own line below.
   const statusLabel = status.label.replace(/ \(exit code .*\)$/, '')
   const finished = r.exit_code !== null || r.host_timeout
+  const cancelable = canEdit(me) && !finished && !!activity?.waiting && canCancelWaiting(ours, r.script_id != null)
 
   return (
     <div className="flex flex-col gap-4 p-6">
@@ -40,10 +48,28 @@ export default function ScriptRunPage() {
         title={title}
         badges={<Badge color={status.color}>{statusLabel}</Badge>}
         subtitle={<>Asked <span title={formatDateTime(r.created_at)}>{formatRelative(r.created_at)}</span></>}
+        actions={
+          cancelable && (
+            <Button
+              size="sm"
+              variant="red-outlined"
+              icon={<Ban />}
+              onClick={() =>
+                askCancelRun({
+                  hostId: r.host_id, hostName, executionId, name: title, ours,
+                  // Fleet may keep no page for a run that never started.
+                  onDone: () => navigate({ to: '/devices/$id', params: { id: String(r.host_id) } }),
+                })
+              }
+            >
+              Cancel run
+            </Button>
+          )
+        }
       />
       <Facts
         items={[
-          ['Device', <Link to="/devices/$id" params={{ id: String(r.host_id) }} className="text-text-1 underline-offset-2 hover:underline">{r.hostname || `Device ${r.host_id}`}</Link>],
+          ['Device', <Link to="/devices/$id" params={{ id: String(r.host_id) }} className="text-text-1 underline-offset-2 hover:underline">{hostName}</Link>],
           ['Exit code', r.exit_code ?? '', { tone: r.exit_code ? 'red' : undefined }],
           ['Run time', finished && r.runtime ? seconds(r.runtime) : ''],
           ['Started by', ours ? runStartedBy(ours) : activity?.actor ?? (activity?.policy_name ? `Policy: ${activity.policy_name}` : '')],

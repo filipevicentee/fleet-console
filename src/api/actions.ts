@@ -1,7 +1,7 @@
 import { api, apiText, withQuery } from './client'
-import { refresh } from './queryClient'
+import { queryClient, refresh } from './queryClient'
 import { refetchAsked } from '../utils/refetch'
-import type { GroupAssignments } from './fleet'
+import { runCanceled, type GroupAssignments, type ReportAnswer, type ReportRun } from './fleet'
 
 // Every change the app makes in Fleet. Each one reads again what it changed.
 
@@ -57,13 +57,20 @@ export async function deleteHosts(hostIds: number[]) {
 
 export async function hostAction(hostId: number, action: 'restart' | 'shutdown') {
   await api('POST', `/custom/hosts/${hostId}/actions/${action}`)
-  await refresh(['host', hostId, 'script_activities'])
+  await refresh(['host', hostId, 'script_activities'], ['script_runs'])
 }
 
 export async function runScript(hostId: number, scriptId: number) {
   const res = await api<{ execution_id: string }>('POST', '/scripts/run', { host_id: hostId, script_id: scriptId })
   await refresh(['host', hostId, 'script_activities'])
   return res.execution_id
+}
+
+// Fleet drops the run from the device's queue. A device that has it already still finishes it; its answer is not looked at.
+export async function cancelRun(hostId: number, executionId: string) {
+  await api('DELETE', `/hosts/${hostId}/activities/upcoming/${encodeURIComponent(executionId)}`)
+  runCanceled(executionId)
+  await refresh(['host', hostId], ['script_runs'], ['script_result', executionId], ['logs'])
 }
 
 export type PasswordChange = {
@@ -79,7 +86,7 @@ export const passwordStatus = (hostId: number) => api<PasswordOverview>('GET', `
 // An empty password: the device makes a random one, readable here afterwards. A typed one is never kept.
 export async function changePassword(hostId: number, v: { username: string; force_change: boolean; password: string; sign_out: boolean }) {
   const res = await api<PasswordOverview>('POST', `/custom/hosts/${hostId}/password`, { ...v, password: v.password || undefined })
-  await refresh(['host', hostId])
+  await refresh(['host', hostId], ['script_runs'])
   return res
 }
 
@@ -90,19 +97,19 @@ export const revealPassword = (hostId: number, changeId: number) =>
 // `confirm` must be the device's name exactly as the server knows it.
 export async function lockHost(hostId: number, confirm: string) {
   await api('POST', `/custom/hosts/${hostId}/lock`, { confirm })
-  await refresh(['host', hostId])
+  await refresh(['host', hostId], ['script_runs'])
 }
 export async function eraseHost(hostId: number, confirm: string) {
   await api('POST', `/custom/hosts/${hostId}/erase`, { confirm })
-  await refresh(['host', hostId])
+  await refresh(['host', hostId], ['script_runs'])
 }
 export async function withdrawLock(hostId: number) {
   await api('POST', `/custom/hosts/${hostId}/lock/cancel`)
-  await refresh(['host', hostId])
+  await refresh(['host', hostId], ['script_runs'])
 }
 export async function withdrawErase(hostId: number) {
   await api('POST', `/custom/hosts/${hostId}/erase/cancel`)
-  await refresh(['host', hostId])
+  await refresh(['host', hostId], ['script_runs'])
 }
 export async function dismissErase(hostId: number) {
   await api('POST', `/custom/hosts/${hostId}/erase/dismiss`)
@@ -112,7 +119,7 @@ export async function dismissErase(hostId: number) {
 // replace: a new key although Fleet holds one; else turn BitLocker on and store the key.
 export async function runRecoveryKeyScript(hostId: number, replace: boolean) {
   await api('POST', `/custom/hosts/${hostId}/recovery_key/run`, { replace })
-  await refresh(['host', hostId])
+  await refresh(['host', hostId], ['script_runs'])
 }
 
 export const revealArchivedKey = (id: number) =>
@@ -238,6 +245,32 @@ export async function deleteScripts(ids: number[]) {
   await refresh(['scripts'], ['automation'])
 }
 
+// --- Reports -----------------------------------------------------------------
+
+export type ReportValues = { name: string; description: string; platform: string[]; query: string }
+const fleetReport = (v: ReportValues) => ({ name: v.name.trim(), description: v.description ?? '', query: v.query, platform: (v.platform ?? []).join(',') })
+
+// Interval 0: Fleet never asks by itself, only when someone runs it.
+export async function createReport(v: ReportValues) {
+  const { report } = await api<{ report: { id: number } }>('POST', '/reports', { ...fleetReport(v), interval: 0 })
+  await refresh(['reports'])
+  return report.id
+}
+export async function saveReport(id: number, v: ReportValues) {
+  await api('PATCH', `/reports/${id}`, fleetReport(v))
+  queryClient.removeQueries({ queryKey: ['report_run', id] }) // the answers on screen were to the old question
+  await refresh(['reports'])
+}
+// Asks the devices now. Fleet answers when every one has, or after 25 seconds with what came in.
+export async function runReport({ id, query }: { id: number; query: string }, hostIds: number[]) {
+  const res = await api<{ results: ReportAnswer[] | null }>('POST', `/reports/${id}/run`, { host_ids: hostIds })
+  queryClient.setQueryData<ReportRun>(['report_run', id], { query, asked: hostIds, results: res.results ?? [], at: new Date().toISOString() })
+}
+export async function deleteReports(ids: number[]) {
+  await api('POST', '/reports/delete', { ids })
+  await refresh(['reports'])
+}
+
 // --- App catalog -------------------------------------------------------------
 
 export type AppSettings = {
@@ -293,12 +326,10 @@ export async function markDone(ids: number[]) {
 type Role = 'admin' | 'maintainer' | 'observer'
 
 // Returns the API key of an API-only user: Fleet shows it this once.
-export async function createUser(v: { kind: 'person' | 'api'; account: 'add' | 'invite'; name: string; email: string; authentication: 'sso' | 'password'; password: string; global_role: Role }) {
+export async function createUser(v: { kind: 'person' | 'api'; name: string; email: string; authentication: 'sso' | 'password'; password: string; global_role: Role }) {
   let token: string | undefined
   if (v.kind === 'api') {
     token = (await api<{ token: string }>('POST', '/users/api_only', { name: v.name, global_role: v.global_role })).token
-  } else if (v.account === 'invite') {
-    await api('POST', '/invites', { name: v.name, email: v.email, global_role: v.global_role, sso_enabled: v.authentication === 'sso' })
   } else {
     const sso = v.authentication === 'sso'
     // A password IT made up is temporary: the person picks their own at the first sign-in.
@@ -319,15 +350,24 @@ export async function saveUser(id: number, v: { name: string; email?: string; au
   await refresh(['users'])
 }
 
-// Invites have negative ids in the users list.
 export async function deleteUsers(ids: number[]) {
-  for (const id of ids) await api('DELETE', id < 0 ? `/invites/${-id}` : `/users/${id}`)
+  for (const id of ids) await api('DELETE', `/users/${id}`)
   await refresh(['users'])
 }
 export async function requirePasswordReset(id: number) {
   await api('POST', `/users/${id}/require_password_reset`, { require: true })
   await refresh(['users'])
 }
+
+// The signed-in person's own account.
+export async function saveMyName(id: number, name: string) {
+  await api('PATCH', `/users/${id}`, { name })
+  await refresh(['me'], ['users'])
+}
+// Ends every session of theirs, this one too: they sign in again with the new password.
+export const changeMyPassword = (oldPassword: string, newPassword: string) =>
+  api('POST', '/change_password', { old_password: oldPassword, new_password: newPassword })
+
 export const signOutEverywhere = (id: number) => api('DELETE', `/users/${id}/sessions`)
 
 // --- Enroll secrets ----------------------------------------------------------

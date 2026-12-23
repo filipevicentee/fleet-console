@@ -52,10 +52,10 @@ export default function LoginPage() {
   }
 
   if (mustSetPassword) return <SetPassword session={mustSetPassword} onDone={enterWith} onSignInAgain={signInAgain} />
-  return <SignIn notice={notice} onSession={(s) => (s.user.force_password_reset ? setMustSetPassword(s) : enterWith(s))} onToken={enter} />
+  return <SignIn notice={notice} passwordChanged={why === 'new-password'} onSession={(s) => (s.user.force_password_reset ? setMustSetPassword(s) : enterWith(s))} onToken={enter} />
 }
 
-function SignIn({ notice, onSession, onToken }: { notice: string; onSession: (s: Session) => void; onToken: (me: Me) => void }) {
+function SignIn({ notice, passwordChanged, onSession, onToken }: { notice: string; passwordChanged: boolean; onSession: (s: Session) => void; onToken: (me: Me) => void }) {
   const [mode, setMode] = useState<'password' | 'token'>('password')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -79,6 +79,7 @@ function SignIn({ notice, onSession, onToken }: { notice: string; onSession: (s:
 
   return (
     <LoginCard title="Sign in" onSubmit={submit}>
+      {passwordChanged && !error && <p role="status" className="text-sm text-text-3">Your password is changed. Sign in with the new one.</p>}
       {mode === 'password' ? (
         <>
           <label className="flex flex-col gap-1.5 text-sm">

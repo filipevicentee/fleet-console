@@ -19,7 +19,7 @@ export function toast(text: string, error = false) {
 
 export const toastError = (err: unknown) => toast(err instanceof Error ? err.message : 'Something went wrong.', true)
 
-type Confirm = { title: string; description: string; confirmLabel?: string; run: () => Promise<unknown>; done?: string }
+type Confirm = { title: string; description: string; confirmLabel?: string; keepLabel?: string; run: () => Promise<unknown>; done?: string }
 let pending: Confirm | null = null
 const confirmListeners = new Set<() => void>()
 export const setPending = (c: Confirm | null) => {

@@ -18,7 +18,7 @@ export const onSessionChangedElsewhere = (fn: () => void) =>
   })
 
 // Why someone is back at the sign-in page, when that needs saying.
-export type SignedOutReason = 'api-only'
+export type SignedOutReason = 'api-only' | 'new-password'
 let onUnauthorized: (why?: SignedOutReason) => void = () => {}
 export const handleUnauthorized = (fn: (why?: SignedOutReason) => void) => {
   onUnauthorized = fn

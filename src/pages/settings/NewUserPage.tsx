@@ -17,7 +17,7 @@ export default function NewUserPage() {
     <NewItemPage parent={{ label: 'Users', to: '/settings/users' }} title="New user">
       <GenericFormPage
         fields={userFields}
-        initial={{ kind: 'person', account: 'add', authentication: 'sso', global_role: 'observer' }}
+        initial={{ kind: 'person', authentication: 'sso', global_role: 'observer' }}
         onSave={save}
         fallbackURL="/settings/users"
       />

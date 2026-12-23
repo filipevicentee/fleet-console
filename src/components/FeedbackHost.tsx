@@ -35,7 +35,8 @@ export function FeedbackHost() {
         open
         title={confirm.title}
         description={confirm.description}
-        confirmLabel={confirm?.confirmLabel}
+        confirmLabel={confirm.confirmLabel}
+        keepLabel={confirm.keepLabel}
         loading={busy}
         onClose={() => !busy && setPending(null)}
         onConfirm={async () => {

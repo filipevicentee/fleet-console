@@ -69,14 +69,15 @@ export function ModalDescription({ children }: { children: ReactNode }) {
 }
 
 export function ModalActions({ children }: { children: ReactNode }) {
-  return <div className="mt-6 flex justify-end gap-3">{children}</div>
+  return <div className="mt-6 flex flex-wrap justify-end gap-3">{children}</div>
 }
 
-export function ConfirmDialog({ open, title, description, confirmLabel = 'Delete', loading = false, onConfirm, onClose }: {
+export function ConfirmDialog({ open, title, description, confirmLabel = 'Delete', keepLabel = 'Cancel', loading = false, onConfirm, onClose }: {
   open: boolean
   title: string
   description: string
   confirmLabel?: string
+  keepLabel?: string // the button that closes it
   loading?: boolean
   onConfirm: () => void
   onClose: () => void
@@ -93,7 +94,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Delete
         </div>
       </div>
       <ModalActions>
-        <Button variant="outlined" size="sm" onClick={onClose} disabled={loading}>Cancel</Button>
+        <Button variant="outlined" size="sm" onClick={onClose} disabled={loading}>{keepLabel}</Button>
         <Button variant="red" size="sm" onClick={onConfirm} isLoading={loading}>{confirmLabel}</Button>
       </ModalActions>
     </Modal>

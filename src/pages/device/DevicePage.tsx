@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ModalPresence } from '../../components/Modal'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Eraser, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
+import { Ban, ChevronDown, Eraser, ExternalLink, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
   isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostApps, useHostScriptActivities, useHostSoftware, useHostUsedBy, currentVersionText,
@@ -20,7 +20,7 @@ import { PAGE_SIZES } from '../../utils/pagination'
 import { softwareSource } from '../../utils/software'
 import PageLoading from '../../components/PageLoading'
 import RefetchButton from './RefetchButton'
-import { resultOf, runStartedBy } from '../scriptRuns'
+import { askCancelRun, canCancelWaiting, resultOf, runStartedBy } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
 import AgentProtectionCard from './AgentProtectionCard'
@@ -36,8 +36,17 @@ const STATUS: Record<HostStatus, { label: string; color: BadgeColor }> = {
   missing: { label: 'Missing', color: 'red' },
 }
 
-// Windows' own accounts, left out of Change password as in the fork.
-const SYSTEM_ACCOUNTS = new Set(['guest', 'defaultaccount', 'wdagutilityaccount', 'administrator'])
+// The systems' own accounts, left out of Change password as in the fork, and of the list of accounts.
+const SYSTEM_ACCOUNTS = new Set(['guest', 'defaultaccount', 'wdagutilityaccount', 'administrator', 'root'])
+// Windows names the group in its own language: Administradores, Administrateurs, Amministratori.
+const isAdminGroup = (group?: string | null) => /^(admin|ammin)istr/i.test(group ?? '')
+const localAccounts = (host: HostDetails) => (host.users ?? []).filter((u) => !SYSTEM_ACCOUNTS.has(u.username.toLowerCase()))
+
+// Fleet's own judgement of each battery ("Normal" or "Service recommended"), with its charge cycles when reported.
+const batteryText = (host: HostDetails) =>
+  (host.batteries ?? []).map((b) => [b.health, b.cycle_count > 0 && `${b.cycle_count} charge cycles`].filter(Boolean).join(', ')).join(' / ')
+// Fleet writes "never" as the year 1.
+const knownTime = (at?: string | null) => (at && new Date(at).getFullYear() > 1970 ? at : '')
 
 function Details({ host }: { host: HostDetails }) {
   const mdm = host.mdm?.enrollment_status
@@ -49,7 +58,11 @@ function Details({ host }: { host: HostDetails }) {
     ['Processor', host.cpu_brand],
     ['Memory', host.memory ? formatBytes(host.memory) : ''],
     ['Disk space', host.gigs_total_disk_space ? `${Math.round(host.gigs_disk_space_available)} GB free of ${Math.round(host.gigs_total_disk_space)} GB` : ''],
+    ['Battery', batteryText(host)],
+    ['Last restart', knownTime(host.last_restarted_at) && formatDateTime(host.last_restarted_at)],
     ['IP address', host.primary_ip],
+    ['Public IP address', host.public_ip],
+    ['MAC address', host.primary_mac],
     ['MDM', mdm ?? 'Off'],
     ['Agent', host.orbit_version ? `fleetd ${host.orbit_version}` : `osquery ${host.osquery_version}`],
     ['Enrolled', host.last_enrolled_at ? formatDate(host.last_enrolled_at) : ''],
@@ -61,7 +74,7 @@ function Details({ host }: { host: HostDetails }) {
         {items.map(([label, value]) => (
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-xs text-text-3">{label}</dt>
-            <dd className={`truncate text-sm ${label === 'MDM' && value === 'Off' ? 'text-destructive' : 'text-text-1'}`} title={value}>{value || '-'}</dd>
+            <dd className={`truncate text-sm ${(label === 'MDM' && value === 'Off') || (label === 'Battery' && value.includes('Service')) ? 'text-destructive' : 'text-text-1'}`} title={value}>{value || '-'}</dd>
           </div>
         ))}
       </dl>
@@ -186,13 +199,13 @@ function RunResultCell({ run }: { run: HostScriptActivity }) {
 }
 
 const runColumns: ColumnDef<HostScriptActivity & { started_by: string }>[] = [
-  { key: 'created_at', label: 'When', width: '150px', format: 'relative' },
-  { key: 'script_name', label: 'Script', width: 'minmax(180px, 1.5fr)' },
-  { key: 'started_by', label: 'Started by', width: 'minmax(180px, 1.5fr)' },
-  { key: 'result', label: 'Result', width: 'minmax(170px, 1fr)', render: (r) => <RunResultCell run={r} />, exportValue: () => '' },
+  { key: 'created_at', label: 'When', width: '130px', format: 'relative' },
+  { key: 'script_name', label: 'Script', width: 'minmax(170px, 1.5fr)' },
+  { key: 'started_by', label: 'Started by', width: 'minmax(160px, 1.5fr)' },
+  { key: 'result', label: 'Result', width: 'minmax(190px, 1fr)', render: (r) => <RunResultCell run={r} />, exportValue: () => '' },
 ]
 
-function Runs({ hostId }: { hostId: number }) {
+function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string; editable: boolean }) {
   const navigate = useNavigate()
   const activities = useHostScriptActivities(hostId)
   const ours = useScriptRuns()
@@ -200,9 +213,11 @@ function Runs({ hostId }: { hostId: number }) {
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
   const all = (activities.data ?? []).map((a) => {
     const run = ours.data?.find((r) => r.execution_id === a.execution_id)
-    return { ...a, started_by: run ? runStartedBy(run) : a.actor ?? (a.policy_name ? `Policy: ${a.policy_name}` : 'Fleet') }
+    // A built-in script waiting for the device has no name in Fleet's own list.
+    return { ...a, ours: run, script_name: run?.script_name || a.script_name, started_by: run ? runStartedBy(run) : a.actor ?? (a.policy_name ? `Policy: ${a.policy_name}` : 'Fleet') }
   })
   const rows = all.slice((page - 1) * per, page * per)
+  const open = (r: (typeof all)[number]) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })
   return (
     <Card title="Script runs" link={{ label: 'All automatic runs', to: '/alerts', search: { tab: 'runs' } }}>
       <DataList
@@ -210,7 +225,13 @@ function Runs({ hostId }: { hostId: number }) {
         columns={runColumns}
         getId={(r) => r.execution_id}
         loading={activities.isPending}
-        onRowClick={(r) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })}
+        onRowClick={open}
+        rowActions={(r) => [
+          { label: 'Open', icon: ExternalLink, onSelect: () => open(r) },
+          ...(editable && r.waiting && canCancelWaiting(r.ours, r.saved)
+            ? [{ label: 'Cancel run', icon: Ban, destructive: true, onSelect: () => askCancelRun({ hostId, hostName, executionId: r.execution_id, name: r.script_name, ours: r.ours }) }]
+            : []),
+        ]}
         emptyTitle={activities.error ? 'Could not load from Fleet' : 'No scripts ran on this device'}
         emptyDescription={activities.error?.message}
         pagination={all.length > PAGE_SIZES[0] ? { page, perPage: per, total: all.length, onPageChange: setPage, onPerPageChange: (n) => { setPer(n); setPage(1) } } : undefined}
@@ -224,6 +245,29 @@ function UsedBy({ hostId, editable, onEdit }: { hostId: number; editable: boolea
   return (
     <Card title="Used by" controls={editable && <Button size="sm" variant="outlined" icon={<Pencil />} onClick={onEdit}>{usedBy.data ? 'Edit' : 'Add'}</Button>}>
       <span className={`truncate text-sm ${usedBy.data ? 'text-text-1' : 'text-text-3'}`}>{usedBy.isPending ? 'Loading…' : (usedBy.data ?? 'No email yet')}</span>
+    </Card>
+  )
+}
+
+// The people's accounts on the device itself. Fleet knows one group per account: on Windows that tells the
+// administrators, on a Mac it does not.
+function Accounts({ host }: { host: HostDetails }) {
+  const accounts = localAccounts(host).sort((a, b) => a.username.localeCompare(b.username))
+  return (
+    <Card title={accounts.length ? `Local accounts · ${accounts.length}` : 'Local accounts'}>
+      {accounts.length === 0 ? (
+        <span className="text-sm text-text-3">The device has not reported any.</span>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {accounts.map((a) => (
+            <li key={`${a.uid}-${a.username}`} className="flex items-center justify-between gap-3 text-sm">
+              <span className="min-w-0 truncate text-text-1" title={a.username}>{a.username}</span>
+              {isWindows(host.platform) && (isAdminGroup(a.groupname) ? <Badge color="yellow">Administrator</Badge> : <span className="shrink-0 text-text-3">{a.groupname}</span>)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!isWindows(host.platform) && accounts.length > 0 && <span className="text-sm text-text-3">A Mac does not tell Fleet which of them are administrators.</span>}
     </Card>
   )
 }
@@ -285,7 +329,7 @@ export default function DevicePage() {
     platform: device.platform,
     used_by: usedBy.data ?? null,
     group_id: groupId,
-    accounts: (device.users ?? []).map((u) => u.username).filter((u) => !SYSTEM_ACCOUNTS.has(u.toLowerCase())),
+    accounts: localAccounts(device).map((u) => u.username),
   }
 
   return (
@@ -347,12 +391,13 @@ export default function DevicePage() {
           <Policies host={device} />
           <Details host={device} />
           <Apps hostId={id} hostName={device.display_name || device.hostname} editable={editable} />
-          <Runs hostId={id} />
+          <Runs hostId={id} hostName={device.display_name} editable={editable} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
           <UsedBy hostId={id} editable={editable} onEdit={open('used_by')} />
           {windows && <RecoveryKeyCard hostId={id} canReveal={editable} onReplace={open('replace_key')} locked={lockLive} />}
           {windows && <AgentProtectionCard hostId={id} hostName={device.display_name} editable={editable} />}
+          <Accounts host={device} />
         </div>
       </div>
       )}
