@@ -57,13 +57,11 @@ export type Notification = {
   closed_by?: string // "resolved" when it went away by itself, else who marked it done
 }
 
-export type Show = 'attention' | 'info' | 'closed' | 'all'
-
-export const SHOW_OPTIONS: { value: Show; label: string }[] = [
-  { value: 'attention', label: 'Needs attention' },
-  { value: 'info', label: 'Information' },
-  { value: 'closed', label: 'Closed' },
-  { value: 'all', label: 'All' },
+// What an entry's state can be filtered by; `show` is the server's name for the list it is in.
+export const STATES: { value: string; label: string; show: string; matches: (n: Notification) => boolean }[] = [
+  { value: 'open', label: 'Open', show: 'attention', matches: (n) => n.open },
+  { value: 'closed', label: 'Closed', show: 'closed', matches: (n) => !!n.closed_at },
+  { value: 'info', label: 'Information', show: 'info', matches: (n) => !n.needs_attention },
 ]
 
 // How serious an entry that needs attention is. The server says only "needs attention" or "a record";
@@ -98,15 +96,6 @@ export const SEVERITY_BADGE: Record<Severity, { label: string; color: 'red' | 'y
   warning: { label: 'Warning', color: 'yellow' },
   request: { label: 'Request', color: 'blue' },
   info: { label: 'Info', color: 'gray' },
-}
-
-// The kinds each status can list: open and closed entries are the ones that need attention,
-// "Information" is the record-only kinds (as the server filters them).
-export function typesFor(show: Show): NotificationType[] {
-  const all = Object.keys(TYPE_LABELS) as NotificationType[]
-  if (show === 'info') return all.filter((t) => severityOf(t) === 'info')
-  if (show === 'all') return all
-  return all.filter((t) => severityOf(t) !== 'info')
 }
 
 export function statusText(n: Notification) {

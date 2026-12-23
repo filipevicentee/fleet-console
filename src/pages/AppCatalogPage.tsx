@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { ExternalLink, FileUp, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
+import type { FilterField, Matchers } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
 import { currentVersionText, useApps } from '../api/fleet'
 import Badge from '../components/Badge'
@@ -28,6 +29,8 @@ export type CatalogApp = {
   version: string | null
   size: number | null // bytes of the fallback file
   groups: string[] // offered to; empty = every device
+  group_ids: number[]
+  all_groups: boolean
   required: boolean
   hidden: boolean
   source: 'link' | 'link_file' | 'file'
@@ -82,6 +85,12 @@ const columns: ColumnDef<CatalogApp>[] = [
   },
 ]
 
+const EVERY_DEVICE = 'all'
+const matchers: Matchers<CatalogApp> = {
+  platform: (a, v) => a.platform === v,
+  group: (a, v) => (v === EVERY_DEVICE ? a.all_groups : !a.all_groups && a.group_ids.includes(Number(v))),
+}
+
 export default function AppCatalogPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -97,6 +106,8 @@ export default function AppCatalogPage() {
     verified: a.version_state === 'verified' || !a.version_state,
     size: a.has_file ? a.size : null,
     groups: a.all_groups ? [] : a.group_ids.map(groupName).filter((n): n is string => !!n),
+    group_ids: a.group_ids,
+    all_groups: a.all_groups,
     required: !!a.required,
     hidden: !!a.hidden,
     source: a.url && a.has_file ? 'link_file' : a.url ? 'link' : 'file',
@@ -104,15 +115,21 @@ export default function AppCatalogPage() {
     behind: a.devices_behind ?? 0,
     on_versions: (a.versions ?? []).map((v) => `${v.version || 'no version'}: ${v.devices}`).join(', '),
   }))
-  const { rows, total } = clientList(all, search, (a) => [a.name, ...a.groups])
+  const { rows, total, matching } = clientList(all, search, (a) => [a.name], matchers)
+  const filterFields: FilterField[] = [
+    { id: 'platform', label: 'Platform', options: ['macOS', 'Windows'].map((p) => ({ value: p, label: p })) },
+    { id: 'group', label: 'Offered to', options: [...(apps.data?.groups ?? []).map((g) => ({ value: String(g.id), label: g.name })), { value: EVERY_DEVICE, label: 'Every device' }] },
+  ]
 
   return (
     <ListPage
       title="Apps"
       add={{ label: 'Add App', onClick: () => navigate({ to: '/app-catalog/new' }) }}
-      exportName="apps.csv"
+      exportAs={{ name: 'apps.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
+      searchHint="Search by name"
+      filterFields={filterFields}
       columns={columns}
       rows={rows}
       total={total}

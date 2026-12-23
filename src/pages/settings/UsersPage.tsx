@@ -66,14 +66,14 @@ export default function UsersPage() {
     ...(users.data?.users ?? []).map((u) => ({ id: u.id, name: u.name, email: u.api_only ? null : u.email, global_role: role(u.global_role), status: 'active' as const, api_only: u.api_only, sso_enabled: u.sso_enabled })),
     ...(users.data?.invites ?? []).map((i) => ({ id: -i.id, name: i.name, email: i.email, global_role: role(i.global_role), status: 'invite_pending' as const, api_only: false, sso_enabled: i.sso_enabled })),
   ]
-  const { rows, total } = clientList(all, search, (u) => [u.name, u.email])
+  const { rows, total, matching } = clientList(all, search, (u) => [u.name, u.email])
 
   return (
     <ListPage
       title="Users"
       parent={{ label: 'Settings', to: '/settings' }}
       add={{ label: 'Add User', onClick: () => navigate({ to: '/settings/users/new' }) }}
-      exportName="users.csv"
+      exportAs={{ name: 'users.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
       columns={columns}

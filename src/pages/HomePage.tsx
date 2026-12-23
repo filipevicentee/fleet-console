@@ -33,14 +33,20 @@ function Banners() {
   ))
 }
 
+// Lists filtered to what this page shows. Alerts starts with what is open by itself.
+const OPEN_REQUESTS = { filters: { state: ['open'], type: ['app_requested'] } }
+const ONLINE = { filters: { status: ['online'] } }
+const NOT_SEEN = { filters: { contact: ['over_7d'] } }
+const FAILING = { filters: { failing: ['yes'] } }
+
 function Stats() {
   const s = useStats()
   const stats = [
     { id: 'devices', label: 'Devices', value: s.total, to: '/devices' },
-    { id: 'online', label: 'Online now', value: s.online, to: '/devices' },
+    { id: 'online', label: 'Online now', value: s.online, to: '/devices', search: ONLINE },
     { id: 'attention', label: 'Needs attention', value: s.attention, to: '/alerts', tone: 'warning' as const },
-    { id: 'failing', label: 'Failing policies', value: s.failingPolicies, to: '/policies', tone: 'warning' as const },
-    { id: 'requests', label: 'App requests', value: s.requests, to: '/alerts', search: { type: 'app_requested' as const } },
+    { id: 'failing', label: 'Failing policies', value: s.failingPolicies, to: '/policies', search: FAILING, tone: 'warning' as const },
+    { id: 'requests', label: 'App requests', value: s.requests, to: '/alerts', search: OPEN_REQUESTS },
   ]
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -92,7 +98,7 @@ function AppRequests() {
   const q = useNotifications('attention', 'app_requested')
   const requests = (q.data?.notifications ?? []).slice(0, 3)
   return (
-    <Card title="App requests" link={{ label: 'View all', to: '/alerts', search: { type: 'app_requested' } }} className="lg:col-span-5">
+    <Card title="App requests" link={{ label: 'View all', to: '/alerts', search: OPEN_REQUESTS }} className="lg:col-span-5">
       {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : requests.length === 0 && empty('No open requests.')}
       <ul className="flex flex-col gap-3">
         {requests.map((r) => (
@@ -167,7 +173,7 @@ function NotSeen({ className }: { className: string }) {
   const q = useNotSeen()
   const devices = (q.data ?? []).slice(0, 5)
   return (
-    <Card title="Not seen for 7+ days" link={{ label: 'Devices', to: '/devices' }} className={className}>
+    <Card title="Not seen for 7+ days" link={{ label: 'Devices', to: '/devices', search: NOT_SEEN }} className={className}>
       {q.error ? failed(q.error) : q.isPending ? empty('Loading…') : devices.length === 0 && empty('Every device reported in the last 7 days.')}
       <ul className="-mx-2 flex flex-col">
         {devices.map((d) => (

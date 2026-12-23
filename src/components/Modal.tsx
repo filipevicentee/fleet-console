@@ -28,7 +28,7 @@ export function ModalPresence({ children }: { children: ReactNode }) {
   return <Closing.Provider value={closing}>{last}</Closing.Provider>
 }
 
-export default function Modal({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+export default function Modal({ open, wide, onClose, children }: { open: boolean; wide?: boolean; onClose: () => void; children: ReactNode }) {
   const closing = useContext(Closing)
   const shown = open && !closing
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function Modal({ open, onClose, children }: { open: boolean; onCl
         onClick={onClose}
       />
       <div
-        className={`relative w-full max-w-md origin-center rounded-2xl border border-border bg-bg p-6 shadow-md transition-[opacity,scale] ${shown ? 'scale-100 opacity-100 starting:scale-95 starting:opacity-0' : 'scale-95 opacity-0'}`}
+        className={`relative w-full ${wide ? 'max-w-2xl' : 'max-w-md'} origin-center rounded-2xl border border-border bg-bg p-6 shadow-md transition-[opacity,scale] ${shown ? 'scale-100 opacity-100 starting:scale-95 starting:opacity-0' : 'scale-95 opacity-0'}`}
       >
         {children}
       </div>

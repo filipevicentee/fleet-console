@@ -1,11 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { platformLabel, useOsVersions, useSoftwareTitles, useVulnerabilities, type OsVersionSummary, type SoftwareTitle, type Vulnerability } from '../../api/fleet'
+import { allSoftwareTitles, allVulnerabilities, platformLabel, useOsVersions, useSoftwareTitles, useVulnerabilities, type OsVersionSummary, type SoftwareTitle, type Vulnerability } from '../../api/fleet'
 import type { ColumnDef } from '../../components/DataList'
-import Dropdown from '../../components/Dropdown'
 import ListPage from '../../components/ListPage'
 import SegmentedControl from '../../components/SegmentedControl'
-import { PAGE_SIZES } from '../../utils/pagination'
-import { softwareSource } from '../../utils/software'
+import { clientList } from '../../utils/clientList'
+import { YES_NO, type FilterField } from '../../utils/filters'
+import { softwareSource, SOFTWARE_TYPES, sourcesOf } from '../../utils/software'
 import type { SoftwareSearch } from './softwareSearch'
 
 const route = getRouteApi('/software/')
@@ -52,13 +52,31 @@ const osColumns: ColumnDef<OsRow>[] = [
   { key: 'hosts_count', label: 'Devices', width: '100px' },
 ]
 
+const filterFields: FilterField[] = [
+  { id: 'vulnerable', label: 'Vulnerable', single: true, options: YES_NO },
+  { id: 'type', label: 'Type', options: SOFTWARE_TYPES.map((t) => ({ value: t, label: t })) },
+]
+
+function softwareRow(s: SoftwareTitle): SoftwareRow {
+  const versions = s.versions ?? []
+  return {
+    ...s,
+    title: s.display_name || s.name,
+    type: softwareSource(s.source),
+    version_list: versions.length > 2 ? `${versions.length} versions` : versions.map((v) => v.version).join(', '),
+    cves: new Set(versions.flatMap((v) => v.vulnerabilities ?? [])).size,
+  }
+}
+
 // Fleet's software inventory and the vulnerabilities found in it, across every device.
 export default function SoftwarePage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const setSearch = (patch: Partial<SoftwareSearch>) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const tab = search.tab ?? 'software'
-  const software = useSoftwareTitles(search, !!search.vulnerable, tab === 'software')
+  const { vulnerable = [], type = [] } = search.filters ?? {}
+  const softwareFilters = { sources: sourcesOf(type), vulnerable: vulnerable.length === 1 ? vulnerable[0] === 'yes' : undefined }
+  const software = useSoftwareTitles(search, softwareFilters, tab === 'software')
   const vulns = useVulnerabilities(search, tab === 'vulnerabilities')
   const osVersions = useOsVersions(tab === 'os')
 
@@ -67,29 +85,26 @@ export default function SoftwarePage() {
       <SegmentedControl
         label="Show"
         value={tab}
-        onChange={(t) => setSearch({ tab: t === 'software' ? undefined : t, page: undefined, q: undefined, vulnerable: undefined })}
+        onChange={(t) => setSearch({ tab: t === 'software' ? undefined : t, page: undefined, q: undefined, filters: undefined })}
         options={[{ value: 'software', label: 'Software' }, { value: 'vulnerabilities', label: 'Vulnerabilities' }, { value: 'os', label: 'Operating systems' }]}
       />
     </div>
   )
 
   if (tab === 'os') {
-    const { page = 1, perPage = PAGE_SIZES[0], q = '' } = search
-    const needle = q.trim().toLowerCase()
-    const all: OsRow[] = (osVersions.data ?? [])
-      .map((o) => ({ ...o, platform_label: platformLabel(o.platform) }))
-      .filter((o) => !needle || `${o.name} ${o.platform_label}`.toLowerCase().includes(needle))
+    const { rows, total, matching } = clientList<OsRow>((osVersions.data ?? []).map((o) => ({ ...o, platform_label: platformLabel(o.platform) })), search, (o) => [o.name])
     return (
       <ListPage
         title="Software"
         toolbar={tabs}
         selectable={false}
-        exportName="operating-systems.csv"
+        exportAs={{ name: 'operating-systems.csv', rows: matching }}
         search={search}
         setSearch={setSearch}
+        searchHint="Search by name"
         columns={osColumns}
-        rows={all.slice((page - 1) * perPage, page * perPage)}
-        total={all.length}
+        rows={rows}
+        total={total}
         loading={osVersions.isPending}
         error={osVersions.error}
         getId={(o) => o.os_version_id}
@@ -106,9 +121,10 @@ export default function SoftwarePage() {
         title="Software"
         toolbar={tabs}
         selectable={false}
-        exportName="vulnerabilities.csv"
+        exportAs={{ name: 'vulnerabilities.csv', rows: allVulnerabilities }}
         search={search}
         setSearch={setSearch}
+        searchHint="Search by name"
         columns={vulnColumns}
         rows={vulns.data?.vulnerabilities ?? []}
         total={vulns.data?.count ?? 0}
@@ -122,37 +138,18 @@ export default function SoftwarePage() {
     )
   }
 
-  const rows: SoftwareRow[] = (software.data?.software_titles ?? []).map((s) => {
-    const versions = s.versions ?? []
-    return {
-      ...s,
-      title: s.display_name || s.name,
-      type: softwareSource(s.source),
-      version_list: versions.length > 2 ? `${versions.length} versions` : versions.map((v) => v.version).join(', '),
-      cves: new Set(versions.flatMap((v) => v.vulnerabilities ?? [])).size,
-    }
-  })
   return (
     <ListPage
       title="Software"
-      toolbar={
-        <div className="flex flex-wrap items-center gap-3">
-          {tabs}
-          <div className="w-52">
-            <Dropdown
-              options={[{ value: '', label: 'All software' }, { value: 'vulnerable', label: 'Vulnerable only' }]}
-              value={search.vulnerable ? 'vulnerable' : ''}
-              onChange={(v) => setSearch({ vulnerable: v ? true : undefined, page: undefined })}
-            />
-          </div>
-        </div>
-      }
+      toolbar={tabs}
       selectable={false}
-      exportName="software.csv"
+      exportAs={{ name: 'software.csv', rows: async () => (await allSoftwareTitles(softwareFilters)).map(softwareRow) }}
       search={search}
       setSearch={setSearch}
+      searchHint="Search by name"
+      filterFields={filterFields}
       columns={softwareColumns}
-      rows={rows}
+      rows={(software.data?.software_titles ?? []).map(softwareRow)}
       total={software.data?.count ?? 0}
       loading={software.isPending}
       error={software.error}

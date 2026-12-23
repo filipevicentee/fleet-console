@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FileDown, Search, SlidersHorizontal } from 'lucide-react'
+import { FileDown, Search } from 'lucide-react'
 
 type Props = {
   search: string
   onSearchChange: (q: string) => void
-  // Filters are not built yet: without a handler the button only shows.
-  onFiltersClick?: () => void
+  placeholder?: string // what the search looks at
+  filter?: ReactNode // the filter button, before the search box
   onExport?: () => void
+  exportDisabled?: boolean
   actions?: ReactNode // extra buttons after Export
 }
 
 const outlined = 'flex h-8 shrink-0 cursor-pointer items-center rounded-lg border border-border bg-bg text-text-3 transition hover:bg-hover hover:text-text-1'
 
-// Filter button, search box and Export, as in the Figma list pages. The search is sent
+// Filter button (on lists that have filters), search box and Export, as in the Figma list pages. The search is sent
 // 400 ms after the last keystroke.
-export default function ListControls({ search, onSearchChange, onFiltersClick, onExport, actions }: Props) {
+export default function ListControls({ search, onSearchChange, placeholder = 'Search', filter, onExport, exportDisabled, actions }: Props) {
   const [text, setText] = useState(search)
   const [synced, setSynced] = useState(search)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -35,15 +36,13 @@ export default function ListControls({ search, onSearchChange, onFiltersClick, o
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <button type="button" aria-label="Filters" title="Filters" onClick={onFiltersClick} className={`${outlined} w-8 justify-center`}>
-        <SlidersHorizontal className="size-4" strokeWidth={1.5} />
-      </button>
+      {filter}
 
       <label className="flex h-8 w-64 min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-bg px-4 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-active">
         <input
           type="search"
           aria-label="Search"
-          placeholder="Search"
+          placeholder={placeholder}
           value={text}
           onChange={(e) => change(e.target.value)}
           onKeyDown={(e) => {
@@ -58,7 +57,7 @@ export default function ListControls({ search, onSearchChange, onFiltersClick, o
       </label>
 
       {onExport && (
-        <button type="button" onClick={onExport} className={`${outlined} gap-2.5 px-3 text-sm`}>
+        <button type="button" onClick={onExport} disabled={exportDisabled} className={`${outlined} gap-2.5 px-3 text-sm disabled:cursor-default disabled:opacity-50`}>
           <FileDown className="size-4" strokeWidth={1.5} />
           Export
         </button>

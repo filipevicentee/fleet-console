@@ -3,24 +3,21 @@ import { ModalPresence } from '../../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { Check, Download, ExternalLink } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
-import { useAutomation, useNotifications, useScriptRuns, type ScriptRun } from '../../api/fleet'
+import { allNotifications, allScriptRuns, hostSearchText, useAllHosts, useAutomation, useNotificationLists, useScriptRuns, type ScriptRun } from '../../api/fleet'
 import Badge from '../../components/Badge'
 import type { ColumnDef } from '../../components/DataList'
-import Dropdown from '../../components/Dropdown'
 import ListPage from '../../components/ListPage'
 import SegmentedControl from '../../components/SegmentedControl'
 import Toggle from '../../components/Toggle'
 import { formatDateTime } from '../../utils/format'
-import type { ListSearch } from '../../utils/listSearch'
-import { PAGE_SIZES } from '../../utils/pagination'
+import { clientList } from '../../utils/clientList'
+import { LAST_OPTIONS, matchesFilters, matchesTime, type FilterField, type Filters, type Matchers } from '../../utils/filters'
 import { markDone, setAutomationEnabled } from '../../api/actions'
 import { confirmAction, runAction } from '../../utils/feedback'
 import InstallOnDeviceDialog from './InstallOnDeviceDialog'
 import { forkRunResult, matchesResult, RESULT_FILTERS, runStartedBy, STARTED_BY_FILTERS } from '../scriptRuns'
 import type { AlertsSearch } from './alertsSearch'
-import {
-  sentence, severityOf, SEVERITY_BADGE, SHOW_OPTIONS, statusText, TYPE_LABELS, typesFor, type Notification, type NotificationType, type Show,
-} from './notificationTypes'
+import { isNotificationType, sentence, severityOf, SEVERITY_BADGE, STATES, statusText, TYPE_LABELS, type Notification } from './notificationTypes'
 
 const route = getRouteApi('/alerts/')
 
@@ -73,14 +70,31 @@ const runColumns: ColumnDef<ScriptRun>[] = [
   },
 ]
 
-const page = <T,>(rows: T[], s: ListSearch) => {
-  const per = s.perPage ?? PAGE_SIZES[0]
-  const start = ((s.page ?? 1) - 1) * per
-  return rows.slice(start, start + per)
-}
+const TIME: FilterField = { id: 'time', label: 'Time', single: true, options: LAST_OPTIONS }
 
-const matchesQ = (q: string | undefined, ...texts: (string | undefined)[]) =>
-  !q || texts.some((t) => t?.toLowerCase().includes(q.toLowerCase()))
+const notificationFilters: FilterField[] = [
+  { id: 'state', label: 'State', options: STATES },
+  TIME,
+  { id: 'type', label: 'Type', options: Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)) },
+]
+const notificationMatchers: Matchers<Notification> = {
+  state: (n, v) => !!STATES.find((s) => s.value === v)?.matches(n),
+  type: (n, v) => n.type === v,
+  time: (n, v) => matchesTime(n.created_at, v),
+}
+// What is still to be dealt with, until the user picks something else.
+const STARTS_WITH: Filters = { state: ['open'] }
+
+const runFilters: FilterField[] = [
+  { id: 'by', label: 'Started by', options: [...STARTED_BY_FILTERS] },
+  { id: 'result', label: 'Result', options: [...RESULT_FILTERS] },
+  TIME,
+]
+const runMatchers: Matchers<ScriptRun> = {
+  by: (r, v) => r.source === v,
+  result: matchesResult,
+  time: (r, v) => matchesTime(r.queued_at, v),
+}
 
 export default function AlertsPage() {
   const search = route.useSearch()
@@ -89,49 +103,39 @@ export default function AlertsPage() {
   const { data: me } = useMe()
   const editable = canEdit(me)
   const tab = search.tab ?? 'notifications'
-  const show = search.show ?? 'attention'
   const automation = useAutomation()
   const automatic = automation.data?.enabled ?? false
   const automaticText = automatic ? 'Automatic script runs are on' : 'Automatic script runs are off'
   const runs = useScriptRuns()
-  const notifications = useNotifications(show, search.type)
+  const filters = search.filters ?? STARTS_WITH
+  // Without a state every list is asked for by itself, so that no open entry is lost behind 500 newer ones.
+  const shows = [...new Set(STATES.filter((s) => !filters.state?.length || filters.state.includes(s.value)).map((s) => s.show))]
+  const wanted = { shows, types: (filters.type ?? []).filter(isNotificationType) }
+  const notifications = useNotificationLists(wanted)
+  // A search is by device, as on the Devices page; a deleted device is only known by the name in the entry.
+  const hosts = useAllHosts(!!search.q)
+  const hostText = new Map((hosts.data ?? []).map((h) => [h.id, hostSearchText(h)]))
+  const deviceText = (r: { host_id: number; host_name: string }) => [r.host_name, ...(hostText.get(r.host_id) ?? [])]
+  const searching = !!search.q && hosts.isPending
   const [installFor, setInstallFor] = useState<Notification | null>(null)
 
   const tabs = (
     <SegmentedControl
       label="Show"
       value={tab}
-      onChange={(t) => setSearch({ tab: t === 'notifications' ? undefined : t, page: undefined, q: undefined, show: undefined, type: undefined, by: undefined, result: undefined })}
+      onChange={(t) => setSearch({ tab: t === 'notifications' ? undefined : t, page: undefined, q: undefined, filters: undefined })}
       options={[{ value: 'notifications', label: 'Notifications' }, { value: 'runs', label: 'Automatic runs' }]}
     />
   )
 
   if (tab === 'runs') {
-    const rows = (runs.data ?? []).filter(
-      (r) => (!search.by || r.source === search.by) && (!search.result || matchesResult(r, search.result)) && matchesQ(search.q, r.host_name, r.script_name, runStartedBy(r)),
-    )
+    const { rows, total } = clientList(runs.data ?? [], search, deviceText, runMatchers)
     return (
       <ListPage
         title="Alerts"
         toolbar={
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="w-72">{tabs}</div>
-              <div className="w-52">
-                <Dropdown
-                  options={[{ value: '', label: 'Started by anyone' }, ...STARTED_BY_FILTERS]}
-                  value={search.by ?? ''}
-                  onChange={(v) => setSearch({ by: (v || undefined) as AlertsSearch['by'], page: undefined })}
-                />
-              </div>
-              <div className="w-44">
-                <Dropdown
-                  options={[{ value: '', label: 'Any result' }, ...RESULT_FILTERS]}
-                  value={search.result ?? ''}
-                  onChange={(v) => setSearch({ result: (v || undefined) as AlertsSearch['result'], page: undefined })}
-                />
-              </div>
-            </div>
+            <div className="w-72">{tabs}</div>
             {editable ? (
               <Toggle
                 checked={automatic}
@@ -155,13 +159,15 @@ export default function AlertsPage() {
           </div>
         }
         selectable={false}
-        exportName="automatic-runs.csv"
+        exportAs={{ name: 'automatic-runs.csv', rows: async () => (await allScriptRuns()).filter((r) => matchesFilters(r, search.filters ?? {}, runMatchers)) }}
         search={search}
         setSearch={setSearch}
+        searchHint="Name, serial or user"
+        filterFields={runFilters}
         columns={runColumns}
-        rows={page(rows, search)}
-        total={rows.length}
-        loading={runs.isPending}
+        rows={rows}
+        total={total}
+        loading={runs.isPending || searching}
         error={runs.error}
         noun="runs"
         emptyHint="Scripts that run because a device failed a policy, and the built-in scripts, are listed here."
@@ -170,51 +176,28 @@ export default function AlertsPage() {
     )
   }
 
-  // The server filters by status and type; the search box filters what came back.
-  const rows = ((notifications.data?.notifications ?? []) as Notification[]).filter((n) => matchesQ(search.q, sentence(n), n.detail, TYPE_LABELS[n.type]))
-  const typeOptions = [{ value: '', label: 'All types' }, ...typesFor(show).map((value) => ({ value, label: TYPE_LABELS[value] }))]
+  const { rows, total } = clientList(notifications.data as Notification[], { ...search, filters }, deviceText, notificationMatchers)
   const open = (n: Notification) => navigate({ to: '/alerts/$id', params: { id: String(n.id) }, search: { type: n.type } })
 
   return (
     <>
     <ListPage
       title="Alerts"
-      toolbar={
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-72">{tabs}</div>
-          <div className="w-[32rem]">
-            <SegmentedControl<Show>
-              label="Status"
-              value={show}
-              onChange={(v) =>
-                // A kind that cannot have this status would only empty the list.
-                setSearch({ show: v === 'attention' ? undefined : v, page: undefined, type: search.type && typesFor(v).includes(search.type) ? search.type : undefined })
-              }
-              options={SHOW_OPTIONS}
-            />
-          </div>
-          <div className="w-56">
-            <Dropdown
-              options={typeOptions}
-              value={search.type ?? ''}
-              searchable
-              placeholder="All types"
-              onChange={(v) => setSearch({ type: v ? (v as NotificationType) : undefined, page: undefined })}
-            />
-          </div>
-        </div>
-      }
+      toolbar={<div className="w-72">{tabs}</div>}
       selectable={editable}
-      exportName="notifications.csv"
+      exportAs={{ name: 'notifications.csv', rows: async () => ((await allNotifications(wanted)) as Notification[]).filter((n) => matchesFilters(n, filters, notificationMatchers)) }}
       search={search}
       setSearch={setSearch}
+      searchHint="Name, serial or user"
+      filterFields={notificationFilters}
+      defaultFilters={STARTS_WITH}
       columns={notificationColumns}
-      rows={page(rows, search)}
-      total={rows.length}
-      loading={notifications.isPending}
+      rows={rows}
+      total={total}
+      loading={notifications.isPending || searching}
       error={notifications.error}
-      noun={search.type ? `"${TYPE_LABELS[search.type]}" entries` : 'notifications'}
-      emptyHint={show === 'attention' ? 'Nothing needs attention.' : 'Nothing here yet.'}
+      noun="notifications"
+      emptyHint={search.filters ? 'Nothing here yet.' : 'Nothing is open.'}
       onRowClick={open}
       rowActions={(n) => [
         { label: 'Open', icon: ExternalLink, onSelect: () => open(n) },

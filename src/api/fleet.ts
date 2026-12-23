@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { api, ApiError, apiText, withQuery } from './client'
 import { isFetching, REFETCH_POLL_MS } from '../utils/refetch'
 
@@ -62,6 +62,18 @@ export function useHosts({ page = 1, perPage = 20, q }: ListParams, extra: Recor
   })
 }
 
+// Every device at once. Fleet's own list takes one value per filter and does not search every name,
+// so the Devices page and the search by device on Alerts filter this one here.
+export const useAllHosts = (enabled = true) =>
+  useQuery({
+    queryKey: ['hosts', 'all'],
+    enabled,
+    queryFn: async () => (await api<{ hosts: Host[] | null }>('GET', withQuery('/hosts', { device_mapping: true }))).hosts ?? [],
+  })
+
+// What a search by device looks at: its name, the computer's own names, the serial number and its user.
+export const hostSearchText = (h: Host) => [h.display_name, h.computer_name, h.hostname, h.hardware_serial, usedBy(h.device_mapping)]
+
 export const useHost = (id: number) =>
   useQuery({
     queryKey: ['host', id],
@@ -86,19 +98,36 @@ export type SoftwareTitle = {
   id: number; name: string; display_name?: string; source: string; hosts_count: number; versions_count: number
   versions: { id: number; version: string; vulnerabilities: string[] | null }[] | null
 }
+const readSoftwareTitles = (params: Record<string, string | number | boolean | undefined>) =>
+  api<{ software_titles: SoftwareTitle[] | null; count: number }>('GET', withQuery('/software/titles', { ...params, order_key: 'hosts_count', order_direction: 'desc' }))
+
+type SoftwareFilters = { sources: string[]; vulnerable?: boolean }
+// Every title the filters let through. Fleet lists one source at a time and has no "without vulnerabilities".
+export async function allSoftwareTitles({ sources, vulnerable }: SoftwareFilters, query?: string) {
+  const wanted = sources.length ? sources : [undefined]
+  const parts = await Promise.all(wanted.map((source) => readSoftwareTitles({ query, source, vulnerable: vulnerable || undefined })))
+  return parts
+    .flatMap((p) => p.software_titles ?? [])
+    .filter((t) => vulnerable !== false || !t.versions?.some((v) => v.vulnerabilities?.length))
+    .sort((a, b) => b.hosts_count - a.hosts_count || a.name.localeCompare(b.name))
+}
+
+// What one question to Fleet can answer is paged there, the rest here.
+async function softwareTitlesPage(filters: SoftwareFilters, page: number, perPage: number, query?: string) {
+  const { sources, vulnerable } = filters
+  if (sources.length < 2 && vulnerable !== false) return readSoftwareTitles({ page: page - 1, per_page: perPage, query, source: sources[0], vulnerable })
+  const all = await allSoftwareTitles(filters, query)
+  return { software_titles: all.slice((page - 1) * perPage, page * perPage), count: all.length }
+}
+
 // Every device's software, by title. Fleet counts the devices once an hour.
-export function useSoftwareTitles({ page = 1, perPage = 20, q }: ListParams, vulnerable: boolean, enabled = true) {
-  return useQuery({
+export const useSoftwareTitles = ({ page = 1, perPage = 20, q }: ListParams, filters: SoftwareFilters, enabled = true) =>
+  useQuery({
     enabled,
-    queryKey: ['software', page, perPage, q ?? '', vulnerable],
-    queryFn: () =>
-      api<{ software_titles: SoftwareTitle[] | null; count: number }>(
-        'GET',
-        withQuery('/software/titles', { page: page - 1, per_page: perPage, query: q, vulnerable: vulnerable || undefined, order_key: 'hosts_count', order_direction: 'desc' }),
-      ),
+    queryKey: ['software', page, perPage, q ?? '', filters],
+    queryFn: () => softwareTitlesPage(filters, page, perPage, q),
     placeholderData: keepPreviousData,
   })
-}
 
 export type SoftwareTitleDetails = Omit<SoftwareTitle, 'versions'> & {
   extension_for?: string; counts_updated_at: string | null
@@ -147,15 +176,23 @@ export type VulnerabilityDetails = {
 export const useVulnerability = (cve: string) =>
   useQuery({ queryKey: ['vulnerabilities', 'one', cve], queryFn: async () => (await api<VulnerabilityDetails | undefined>('GET', `/vulnerabilities/${encodeURIComponent(cve)}`)) ?? null })
 
+const readVulnerabilities = (page: number, perPage: number, query?: string) =>
+  api<{ vulnerabilities: Vulnerability[] | null; count: number }>('GET', withQuery('/vulnerabilities', { page, per_page: perPage, query, order_key: 'hosts_count', order_direction: 'desc' }))
+
+export async function allVulnerabilities() {
+  const all: Vulnerability[] = []
+  for (let page = 0; ; page++) {
+    const { vulnerabilities, count } = await readVulnerabilities(page, 1000)
+    all.push(...(vulnerabilities ?? []))
+    if (!vulnerabilities?.length || all.length >= count) return all
+  }
+}
+
 export function useVulnerabilities({ page = 1, perPage = 20, q }: ListParams, enabled = true) {
   return useQuery({
     enabled,
     queryKey: ['vulnerabilities', page, perPage, q ?? ''],
-    queryFn: () =>
-      api<{ vulnerabilities: Vulnerability[] | null; count: number }>(
-        'GET',
-        withQuery('/vulnerabilities', { page: page - 1, per_page: perPage, query: q, order_key: 'hosts_count', order_direction: 'desc' }),
-      ),
+    queryFn: () => readVulnerabilities(page - 1, perPage, q),
     placeholderData: keepPreviousData,
   })
 }
@@ -337,11 +374,49 @@ export type Notification = {
   id: number; type: string; host_id: number; host_name: string; host_exists: boolean; host_platform?: string; policy_id?: number; policy_name?: string; script_name?: string
   actor?: string; detail?: string; subject?: string; link?: string; created_at: string; closed_at?: string; closed_by?: string; needs_attention: boolean; open: boolean
 }
-export const useNotifications = (show: string, type?: string) =>
-  useQuery({
-    queryKey: ['notifications', show, type ?? ''],
-    queryFn: () => api<{ notifications: Notification[] | null; open_count: number }>('GET', withQuery('/custom/notifications', { show, type })),
-    refetchInterval: 60_000,
+// The server gives the newest 500 of a list at a time. This reads on until there are no more.
+async function readOn<T extends { id: number }>(read: (beforeId?: number) => Promise<T[]>) {
+  const all = await read()
+  for (let part = all; part.length >= 500; all.push(...part)) {
+    const oldest = part[part.length - 1].id
+    // A server that cannot read on gives the newest 500 again.
+    part = (await read(oldest)).filter((r) => r.id < oldest)
+  }
+  return all
+}
+
+const readNotifications = (show: string, type?: string, beforeId?: number) =>
+  api<{ notifications: Notification[] | null; open_count: number }>('GET', withQuery('/custom/notifications', { show, type, before_id: beforeId }))
+const notificationsQuery = (show: string, type?: string) => ({
+  queryKey: ['notifications', show, type ?? ''],
+  queryFn: () => readNotifications(show, type),
+  refetchInterval: 60_000,
+})
+export const useNotifications = (show: string, type?: string) => useQuery(notificationsQuery(show, type))
+
+// Several lists as one, newest first. The server gives the newest 500 of each, so asking for each
+// kind by itself also finds entries that are older than the last 500 of everything.
+export type NotificationLists = { shows: string[]; types: string[] }
+const listsOf = ({ shows, types }: NotificationLists): [show: string, type?: string][] => [
+  // With many kinds, one list of everything: the page picks them out of it.
+  ...shows.flatMap((show) => (types.length && types.length <= 6 ? types : [undefined]).map((type): [string, string?] => [show, type])),
+  // Up to custom18 the server left this kind out of its records.
+  ...(shows.includes('info') ? [['all', 'agent_back'] as [string, string]] : []),
+]
+const newestFirst = (lists: (Notification[] | null | undefined)[]) =>
+  [...new Map(lists.flatMap((l) => l ?? []).map((n) => [n.id, n])).values()].sort((a, b) => b.id - a.id)
+
+export const allNotifications = async (wanted: NotificationLists) =>
+  newestFirst(await Promise.all(listsOf(wanted).map(([show, type]) => readOn(async (before) => (await readNotifications(show, type, before)).notifications ?? []))))
+
+export const useNotificationLists = (wanted: NotificationLists) =>
+  useQueries({
+    queries: listsOf(wanted).map(([show, type]) => notificationsQuery(show, type)),
+    combine: (lists) => ({
+      data: newestFirst(lists.map((l) => l.data?.notifications)),
+      isPending: lists.some((l) => l.isPending),
+      error: lists.find((l) => l.error)?.error ?? null,
+    }),
   })
 export const useOpenCount = () =>
   useQuery({ queryKey: ['notifications', 'count'], queryFn: async () => (await api<{ open: number }>('GET', '/custom/notifications/count')).open, refetchInterval: 60_000 })
@@ -350,8 +425,9 @@ export type ScriptRun = {
   id: number; host_id: number; host_name: string; host_exists: boolean; script_name: string; source: 'policy' | 'system' | 'user' | 'device'
   policy_id?: number; policy_name?: string; user_email?: string; execution_id: string; queued_at: string; finished_at?: string; exit_code: number | null
 }
-export const useScriptRuns = () =>
-  useQuery({ queryKey: ['script_runs'], queryFn: async () => (await api<{ runs: ScriptRun[] | null }>('GET', '/custom/script_runs')).runs ?? [], refetchInterval: 60_000 })
+const readScriptRuns = async (beforeId?: number) => (await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { before_id: beforeId }))).runs ?? []
+export const allScriptRuns = () => readOn(readScriptRuns)
+export const useScriptRuns = () => useQuery({ queryKey: ['script_runs'], queryFn: () => readScriptRuns(), refetchInterval: 60_000 })
 
 // --- One item, for the detail pages ------------------------------------------
 

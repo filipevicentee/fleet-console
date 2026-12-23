@@ -58,8 +58,6 @@ export default function RecoveryKeysPage() {
     <ListPage
       title="Recovery key archive"
       parent={{ label: 'Settings', to: '/settings' }}
-      noExport
-      exportName="recovery-keys.csv"
       search={search}
       setSearch={setSearch}
       columns={columns}

@@ -31,9 +31,8 @@ export const RESULT_FILTERS = [
   { value: 'failed', label: 'Failed' },
   { value: 'canceled', label: 'Canceled' },
 ] as const
-export type ResultFilter = (typeof RESULT_FILTERS)[number]['value']
 
-export function matchesResult(r: ScriptRun, f: ResultFilter) {
+export function matchesResult(r: ScriptRun, f: string) {
   if (f === 'waiting') return !r.finished_at
   if (f === 'canceled') return !!r.finished_at && r.exit_code === null
   if (f === 'ran') return !!r.finished_at && r.exit_code === 0
@@ -46,4 +45,3 @@ export const STARTED_BY_FILTERS = [
   { value: 'device', label: "The device's user" },
   { value: 'system', label: 'Fleet, as a follow-up' },
 ] as const
-export type StartedByFilter = ScriptRun['source']

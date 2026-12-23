@@ -56,16 +56,17 @@ export default function GroupsPage() {
 
   const groups = useGroups()
   const all: Group[] = (groups.data ?? []).map((g) => ({ id: g.id, name: g.name, devices: g.host_count, policies: g.policy_count, enroll_secret_linked: !!g.has_enroll_secret }))
-  const { rows, total } = clientList(all, search, (g) => [g.name])
+  const { rows, total, matching } = clientList(all, search, (g) => [g.name])
 
   return (
     <ListPage
       title="Groups"
       add={editable ? { label: 'Add Group', onClick: () => navigate({ to: '/groups/new' }) } : undefined}
       selectable={editable}
-      exportName="groups.csv"
+      exportAs={{ name: 'groups.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
+      searchHint="Search by name"
       columns={columns}
       rows={rows}
       total={total}
