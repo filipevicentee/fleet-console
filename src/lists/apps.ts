@@ -4,6 +4,7 @@ import { deleteApps } from '../api/actions'
 import { currentVersionText, useApps } from '../api/fleet'
 import type { MenuItem } from '../components/ActionMenu'
 import { confirmAction } from '../utils/feedback'
+import { EVERY_DEVICE, groupNames } from '../utils/groupChoice'
 
 export type AppRow = {
   id: number
@@ -11,7 +12,7 @@ export type AppRow = {
   platform: 'macOS' | 'Windows'
   version: string | null
   size: number | null // bytes of the fallback file
-  groups: string[] // offered to; empty = every device
+  groups: string[] // offered to; empty = nobody, its groups are gone
   group_ids: number[]
   all_groups: boolean
   required: boolean
@@ -34,7 +35,7 @@ export function useAppList(enabled = true) {
     version: currentVersionText(a),
     verified: a.version_state === 'verified' || !a.version_state,
     size: a.has_file ? a.size : null,
-    groups: a.all_groups ? [] : a.group_ids.map((id) => groups.find((g) => g.id === id)?.name).filter((n): n is string => !!n),
+    groups: a.all_groups ? [EVERY_DEVICE] : groupNames(a.group_ids, groups),
     group_ids: a.group_ids,
     all_groups: a.all_groups,
     required: !!a.required,

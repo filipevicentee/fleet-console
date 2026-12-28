@@ -184,16 +184,11 @@ export type PolicyValues = {
   attempts: number; wait_minutes: number; then: 'notify' | 'nothing'
 }
 
-// Groups keep the list of their policies: every group that gains or loses this one gets its new list.
+// In one step: group by group, the policy would for a moment be in none, and so for every device.
 async function setPolicyGroups(policyId: number, groupIds: number[]) {
-  const a = await api<GroupAssignments>('GET', '/custom/groups/assignments')
-  const before = a.policy_groups[String(policyId)] ?? []
-  const touched = [...new Set([...before, ...groupIds])].filter((g) => before.includes(g) !== groupIds.includes(g))
-  for (const g of touched) {
-    const current = Object.entries(a.policy_groups).filter(([, gs]) => gs.includes(g)).map(([p]) => Number(p))
-    const next = groupIds.includes(g) ? [...new Set([...current, policyId])] : current.filter((p) => p !== policyId)
-    await api('PUT', `/custom/groups/${g}/policies`, { policy_ids: next })
-  }
+  const before = (await api<GroupAssignments>('GET', '/custom/groups/assignments')).policy_groups[String(policyId)] ?? []
+  if (before.length === groupIds.length && before.every((g) => groupIds.includes(g))) return
+  await api('PUT', `/custom/policies/${policyId}/groups`, { group_ids: groupIds })
 }
 
 // The server checks every field even when only "check" or "notify" is chosen: send the defaults then.

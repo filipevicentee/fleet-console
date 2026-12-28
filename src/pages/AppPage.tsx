@@ -10,6 +10,7 @@ import Badge from '../components/Badge'
 import { Button } from '../components/Button'
 import { DetailHeader, DetailState, Facts, type Fact } from '../components/Detail'
 import { formatBytes, formatDateTime, formatRelative } from '../utils/format'
+import { EVERY_DEVICE, groupNames } from '../utils/groupChoice'
 import { checkAppLink, deleteApps, installApp, removeAppFile } from '../api/actions'
 import { confirmAction, runAction } from '../utils/feedback'
 import { PAGE_SIZES } from '../utils/pagination'
@@ -100,7 +101,7 @@ export default function AppPage() {
   const crumb = { label: 'Apps', to: '/app-catalog' as const }
   if (!app) return <DetailState crumb={crumb} query={{ isPending: apps.isPending, error: apps.error }} noun="app" />
 
-  const groups = app.all_groups ? 'Every device' : app.group_ids.map((g) => apps.data?.groups?.find((x) => x.id === g)?.name).filter(Boolean).join(', ') || 'No group'
+  const groups = app.all_groups ? EVERY_DEVICE : groupNames(app.group_ids, apps.data?.groups).join(', ') || 'Nobody'
   const editable = canEdit(me)
   const facts: Fact[] = [
     ['Platform', app.platform === 'windows' ? 'Windows' : 'macOS'],

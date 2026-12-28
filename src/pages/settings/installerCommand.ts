@@ -19,8 +19,8 @@ export function installerCommand(platform: InstallerPlatform, { serverUrl, secre
   if (platform === 'windows') {
     const { fleetctl, windowsOutfile } = BUILD_MACHINE
     return {
-      text: `${fleetctl} package --type=msi ${common}--disable-updates ${target} --outfile ${windowsOutfile}`,
-      help: `Run it in the Linux (WSL) terminal on the admin PC, from the fleet folder, with Docker running. It builds the agent without a tray icon: that comes with Indie Services, from the App catalog. This agent does not update itself. The installer is saved as ${windowsOutfile}.`,
+      text: `${fleetctl} package --type=msi ${common}${target} --outfile ${windowsOutfile}`,
+      help: `Run it in the Linux (WSL) terminal on the admin PC, from the fleet folder, with Docker running. It builds the agent without a tray icon: that comes with Indie Services, from the App catalog. The agent keeps itself up to date from Fleet's own update server. The installer is saved as ${windowsOutfile}.`,
     }
   }
   return {

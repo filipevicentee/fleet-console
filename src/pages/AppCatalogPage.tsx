@@ -7,10 +7,11 @@ import type { ListSearch } from '../utils/listSearch'
 import { appSearchText, askRemoveApps, useAppActions, useAppList, type AppRow } from '../lists/apps'
 import Badge from '../components/Badge'
 import { clientList } from '../utils/clientList'
+import { EVERY, groupFilterOptions } from '../utils/groupChoice'
 
 const route = getRouteApi('/app-catalog/')
 
-const offeredTo = (a: AppRow) => a.groups.join(', ') || 'Every device'
+const offeredTo = (a: AppRow) => a.groups.join(', ') || 'Nobody'
 
 const columns: ColumnDef<AppRow>[] = [
   { key: 'name', label: 'App', width: 'minmax(220px, 2fr)' },
@@ -55,10 +56,9 @@ const columns: ColumnDef<AppRow>[] = [
   },
 ]
 
-const EVERY_DEVICE = 'all'
 const matchers: Matchers<AppRow> = {
   platform: (a, v) => a.platform === v,
-  group: (a, v) => (v === EVERY_DEVICE ? a.all_groups : !a.all_groups && a.group_ids.includes(Number(v))),
+  group: (a, v) => (v === EVERY ? a.all_groups : !a.all_groups && a.group_ids.includes(Number(v))),
 }
 
 export default function AppCatalogPage() {
@@ -71,7 +71,7 @@ export default function AppCatalogPage() {
   const { rows, total, matching } = clientList(all, search, appSearchText, matchers)
   const filterFields: FilterField[] = [
     { id: 'platform', label: 'Platform', options: ['macOS', 'Windows'].map((p) => ({ value: p, label: p })) },
-    { id: 'group', label: 'Offered to', options: [...groups.map((g) => ({ value: String(g.id), label: g.name })), { value: EVERY_DEVICE, label: 'Every device' }] },
+    { id: 'group', label: 'Offered to', options: groupFilterOptions(groups) },
   ]
 
   return (

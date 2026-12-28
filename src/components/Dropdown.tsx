@@ -92,7 +92,7 @@ export default function Dropdown({
   };
 
   const isSelected = (val: string | number) =>
-    selectedArray.map(String).includes(String(val));
+    val === "" ? !selectedArray.length : selectedArray.map(String).includes(String(val));
 
   return (
     <div ref={ref} className="relative select-none">

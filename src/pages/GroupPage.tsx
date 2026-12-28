@@ -96,7 +96,7 @@ export default function GroupPage() {
           loading={policies.isPending}
           onRowClick={(p) => navigate({ to: '/policies/$id', params: { id: String(p.id) } })}
           emptyTitle="No policies in this group"
-          emptyDescription="Devices in it get only the policies that are in no group."
+          emptyDescription="Devices in it get only the policies for every device."
         />
       </Card>
       <Card title={`Devices · ${hosts.length}`} controls={editable && <Button size="sm" variant="outlined" icon={<Plus />} onClick={() => setAdding(true)}>Add devices</Button>}>

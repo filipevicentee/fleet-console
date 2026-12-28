@@ -1,4 +1,5 @@
 import type { FieldDef, FormValues } from '../utils/fields'
+import { EVERY_DEVICE } from '../utils/groupChoice'
 
 const runsScript = (v: FormValues) => v.on_failure === 'script'
 const has = (platform: string) => (v: FormValues) => runsScript(v) && (v.platform ?? []).includes(platform)
@@ -20,7 +21,7 @@ export const policyFields: FieldDef[] = [
     name: 'platform', label: 'Platforms', input: 'checkboxes', required: true,
     options: [{ value: 'darwin', label: 'macOS' }, { value: 'windows', label: 'Windows' }],
   },
-  { name: 'groups', label: 'Groups', input: 'multiselect', options: [], placeholder: 'Every device', help: 'A policy in no group applies to every device.' },
+  { name: 'groups', label: 'Groups', input: 'multiselect', options: [], placeholder: EVERY_DEVICE, help: 'Pick none for every device, in a group or not.' },
   {
     name: 'on_failure', label: 'On failure', input: 'segmented',
     options: [{ value: 'check', label: 'Check only' }, { value: 'notify', label: 'Notify' }, { value: 'script', label: 'Run a script' }],

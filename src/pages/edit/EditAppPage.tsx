@@ -4,6 +4,7 @@ import { DetailState } from '../../components/Detail'
 import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
 import { withOptions } from '../../utils/fieldOptions'
+import { groupOptions } from '../../utils/groupChoice'
 import type { FormValues } from '../../utils/fields'
 import { deleteApps, saveApp } from '../../api/actions'
 import { appEditFields, appSettings, checkApp } from '../appFields'
@@ -32,7 +33,7 @@ export default function EditAppPage() {
     <NewItemPage parent={[crumb, { label: app.name, to: '/app-catalog/$id', params: { id } }]} title="Edit app">
       <GenericFormPage
         fields={withOptions(appEditFields(app.has_file ? app.file_name : ''), {
-          groups: (apps.data?.groups ?? []).map((g) => ({ value: g.id, label: g.name })),
+          groups: groupOptions(apps.data?.groups),
           software_title_id: [
             { value: 0, label: app.software_title_manual || !app.software_title_id ? 'Automatic (by name)' : `Automatic (by name): ${app.software_title_name}` },
             ...(titles.data ?? []).map((t) => ({ value: t.id, label: `${t.display_name || t.name} (${softwareSource(t.source)})` })),
@@ -40,7 +41,7 @@ export default function EditAppPage() {
         })}
         initial={{
           id: app.id, kind: app.kind, url: app.url, name: app.name, version: app.version, description: app.description ?? '', install_args: app.install_args,
-          remove_old: app.remove_old ?? false, all_groups: app.all_groups, groups: app.group_ids,
+          remove_old: app.remove_old ?? false, groups: app.all_groups ? [] : app.group_ids,
           fleet_updates: app.fleet_updates, required: app.required ?? false, hidden: app.hidden ?? false, software_title_id: app.software_title_manual ? app.software_title_id : 0,
         }}
         onSave={save}

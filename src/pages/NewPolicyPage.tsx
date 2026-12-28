@@ -4,6 +4,7 @@ import PolicyTest from '../components/PolicyTest'
 import { createPolicy, type PolicyValues } from '../api/actions'
 import { useAutomation, useGroups } from '../api/fleet'
 import { withOptions } from '../utils/fieldOptions'
+import { groupOptions } from '../utils/groupChoice'
 import { newPolicyDefaults, policyFields } from './policyFields'
 
 // Fleet's policy, then our groups and "On failure".
@@ -13,7 +14,7 @@ export default function NewPolicyPage() {
   const scripts = (platform: string) =>
     (automation.data?.scripts ?? []).filter((s) => s.platform === platform).map((s) => ({ value: s.value, label: s.builtin ? `${s.name} (built in)` : s.name }))
   const fields = withOptions(policyFields, {
-    groups: (groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+    groups: groupOptions(groups.data),
     script_windows: scripts('windows'),
     script_macos: scripts('darwin'),
   })

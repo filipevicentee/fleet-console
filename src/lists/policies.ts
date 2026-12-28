@@ -5,13 +5,14 @@ import { canEdit, useMe } from '../api/auth'
 import { platformLabel, useAutomation, useBuiltinPolicyIds, useGroupAssignments, useGroups, usePolicies } from '../api/fleet'
 import type { MenuItem } from '../components/ActionMenu'
 import { confirmAction } from '../utils/feedback'
+import { groupNames } from '../utils/groupChoice'
 
 export type PolicyRow = {
   id: number
   name: string
   platform: string[] // e.g. ["macOS", "Windows"]
   groups: string[]
-  group_ids: number[]
+  group_ids: number[] // none = every device
   passing: number
   failing: number
   on_failure: 'check' | 'notify' | 'script'
@@ -30,7 +31,7 @@ export function usePolicyList() {
     id: p.id,
     name: p.name,
     platform: p.platform ? p.platform.split(',').map((x) => platformLabel(x.trim())) : ['All'],
-    groups: groupIds(p.id).map((g) => groups.data?.find((x) => x.id === g)?.name).filter((n): n is string => !!n),
+    groups: groupNames(groupIds(p.id), groups.data),
     group_ids: groupIds(p.id),
     passing: p.passing_host_count,
     failing: p.failing_host_count,

@@ -13,6 +13,7 @@ import DataList, { type ColumnDef } from '../components/DataList'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
 import PolicyTest from '../components/PolicyTest'
 import { formatDateTime, formatRelative } from '../utils/format'
+import { EVERY_DEVICE, groupNames } from '../utils/groupChoice'
 import { PAGE_SIZES } from '../utils/pagination'
 import { deletePolicies } from '../api/actions'
 import { confirmAction } from '../utils/feedback'
@@ -72,7 +73,7 @@ export default function PolicyPage() {
   if (!policy.data) return <DetailState crumb={crumb} query={policy} noun="policy" />
 
   const p = policy.data
-  const groupNames = (assignments.data?.policy_groups[String(p.id)] ?? []).map((g) => groups.data?.find((x) => x.id === g)?.name).filter(Boolean)
+  const groupIds = assignments.data?.policy_groups[String(p.id)] ?? []
   const builtin = (builtinIds.data ?? []).includes(p.id)
   // Built-in policies: only groups and "On failure" are edited, and they go when their set is turned off.
   const editable = canEdit(me)
@@ -119,7 +120,7 @@ export default function PolicyPage() {
       <Facts
         items={[
           ['Platform', p.platform ? p.platform.split(',').map((x) => platformLabel(x.trim())).join(', ') : 'All'],
-          ['Groups', groupNames.length ? groupNames.join(', ') : 'Every device (in no group)'],
+          ['Groups', !assignments.data ? '' : groupIds.length ? groupNames(groupIds, groups.data).join(', ') : EVERY_DEVICE],
           ['Passing', p.passing_host_count],
           ['Failing', p.failing_host_count, { tone: p.failing_host_count ? 'red' : undefined }],
           ['Counts updated', p.host_count_updated_at ? formatRelative(p.host_count_updated_at) : ''],

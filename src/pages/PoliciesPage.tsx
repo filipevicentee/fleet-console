@@ -7,8 +7,11 @@ import type { ListSearch } from '../utils/listSearch'
 import { canEdit, useMe } from '../api/auth'
 import { askDeletePolicies, policySearchText, usePolicyActions, usePolicyList, type PolicyRow } from '../lists/policies'
 import { clientList } from '../utils/clientList'
+import { EVERY, EVERY_DEVICE, groupFilterOptions } from '../utils/groupChoice'
 
 const route = getRouteApi('/policies/')
+
+const groupsOf = (p: PolicyRow) => (p.group_ids.length ? p.groups.join(', ') : EVERY_DEVICE)
 
 const columns: ColumnDef<PolicyRow>[] = [
   {
@@ -24,7 +27,11 @@ const columns: ColumnDef<PolicyRow>[] = [
     exportValue: (p) => p.name,
   },
   { key: 'platform', label: 'Platform', width: 'minmax(130px, 1fr)' },
-  { key: 'groups', label: 'Groups', width: 'minmax(160px, 1.2fr)' },
+  {
+    key: 'groups', label: 'Groups', width: 'minmax(160px, 1.2fr)',
+    render: (p) => <span className="block truncate">{groupsOf(p)}</span>,
+    exportValue: groupsOf,
+  },
   { key: 'passing', label: 'Passing', width: '100px' },
   {
     key: 'failing',
@@ -45,9 +52,8 @@ const columns: ColumnDef<PolicyRow>[] = [
   },
 ]
 
-const NO_GROUP = 'none'
 const matchers: Matchers<PolicyRow> = {
-  group: (p, v) => (v === NO_GROUP ? p.group_ids.length === 0 : p.group_ids.includes(Number(v))),
+  group: (p, v) => (v === EVERY ? p.group_ids.length === 0 : p.group_ids.includes(Number(v))),
   platform: (p, v) => p.platform.includes(v) || p.platform.includes('All'),
   failing: (p, v) => p.failing > 0 === (v === 'yes'),
   builtin: (p, v) => p.builtin === (v === 'yes'),
@@ -63,7 +69,7 @@ export default function PoliciesPage() {
   const rowActions = usePolicyActions()
   const { rows, total, matching } = clientList(all, search, policySearchText, matchers)
   const filterFields: FilterField[] = [
-    { id: 'group', label: 'Group', options: [...groups.map((g) => ({ value: String(g.id), label: g.name })), { value: NO_GROUP, label: 'Every device (in no group)' }] },
+    { id: 'group', label: 'Group', options: groupFilterOptions(groups) },
     { id: 'platform', label: 'Platform', options: ['macOS', 'Windows'].map((p) => ({ value: p, label: p })) },
     { id: 'failing', label: 'Failing on some device', single: true, options: YES_NO },
     { id: 'builtin', label: 'Built-in', single: true, options: YES_NO },

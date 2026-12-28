@@ -88,6 +88,7 @@ const KINDS: Record<string, [Area, (d: Details) => string]> = {
     const parts = [list(d.added).length && `added ${list(d.added).map((p) => `"${p}"`).join(', ')}`, list(d.removed).length && `removed ${list(d.removed).map((p) => `"${p}"`).join(', ')}`].filter(Boolean)
     return `Changed the policies of the group ${quoted(d.group_name, '')}${parts.length ? `: ${parts.join('; ')}` : ''}`
   }],
+  edited_policy_groups: ['groups', (d) => `Set the devices of the policy ${quoted(d.policy_name, '')} to: ${list(d.groups).join(', ') || 'Every device'}`],
   linked_device_group_enroll_secret: ['groups', named('Linked an enroll secret to the group', 'group_name', '')],
   unlinked_device_group_enroll_secret: ['groups', named('Unlinked the enroll secret of the group', 'group_name', '')],
   moved_device_to_group: ['groups', (d) => `Put ${list(d.host_names).length > 1 ? `${list(d.host_names).length} devices` : 'the device'} in the group ${quoted(d.group_name, '')}`],

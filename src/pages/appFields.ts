@@ -1,5 +1,6 @@
 import type { AppSettings } from '../api/actions'
 import { FormError, type FieldDef, type FormValues } from '../utils/fields'
+import { EVERY_DEVICE } from '../utils/groupChoice'
 
 // The kind of installer: from the chosen file, else the link's ending, else what Fleet has ('' when not known yet).
 function kindOf(v: FormValues) {
@@ -37,8 +38,7 @@ export const appFields: FieldDef[] = [
     name: 'fleet_updates', label: 'Fleet updates it', input: 'checkbox',
     help: 'For in-house apps and others without their own updater: Fleet installs the current version on devices that have an older one. Leave off when the app updates itself, or when its installer does not upgrade in place.',
   },
-  { name: 'all_groups', label: 'Offer to all groups, and devices in no group', input: 'checkbox' },
-  { name: 'groups', label: 'Offered to', input: 'multiselect', options: [], placeholder: 'Pick groups', required: true, showIf: (v) => !v.all_groups },
+  { name: 'groups', label: 'Offered to', input: 'multiselect', options: [], placeholder: EVERY_DEVICE, help: 'Pick none for every device, in a group or not.' },
   {
     name: 'required', label: 'Required', input: 'checkbox',
     help: 'Fleet installs it by itself on every device it is offered to that does not have it, and again if it goes missing.',
@@ -55,7 +55,7 @@ export const appFields: FieldDef[] = [
 // Which entry of Fleet's software list tells the version each device has. Only on an app that exists:
 // a new app is matched by name.
 const softwareField: FieldDef = {
-  name: 'software_title_id', label: 'Software it points to', input: 'select', options: [], placeholder: 'Pick software',
+  name: 'software_title_id', label: 'Software it points to', input: 'select', options: [],
   help: 'The entry in Fleet\'s software list that this app is. Fleet reads each device\'s installed version from it.',
 }
 
@@ -90,8 +90,8 @@ export function appSettings(v: FormValues): AppSettings {
   if ('required' in v) s.required = !!v.required
   if ('hidden' in v) s.hidden = !!v.hidden
   if ('software_title_id' in v) s.software_title_id = Number(v.software_title_id) || 0
-  s.all_groups = !!v.all_groups
-  s.group_ids = v.all_groups ? [] : (v.groups ?? []).map(Number)
+  s.group_ids = (v.groups ?? []).map(Number)
+  s.all_groups = !s.group_ids!.length
   if ('allow_unsigned' in v) s.allow_unsigned = !!v.allow_unsigned
   return s
 }

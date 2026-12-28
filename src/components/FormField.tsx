@@ -7,6 +7,12 @@ import { inputClass, type FieldDef } from '../utils/fields'
 
 type Props = { field: FieldDef; value: any; onChange: (v: any) => void; disabled?: boolean; error?: string } // eslint-disable-line @typescript-eslint/no-explicit-any
 
+// An optional choice can be taken back: its placeholder ("No group") is an entry of the list too.
+const selectOptions = (field: FieldDef) => [
+  ...(!field.required && field.placeholder ? [{ value: '', label: field.placeholder }] : []),
+  ...(field.options ?? []),
+]
+
 export default function FormField({ field, value, onChange, disabled, error }: Props) {
   const id = useId()
   const describedBy = [field.help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
@@ -41,7 +47,7 @@ export default function FormField({ field, value, onChange, disabled, error }: P
       )
       break
     case 'select':
-      control = <Dropdown options={field.options ?? []} value={value ?? ''} onChange={onChange} placeholder={field.placeholder} disabled={disabled} searchable />
+      control = <Dropdown options={selectOptions(field)} value={value ?? ''} onChange={onChange} placeholder={field.placeholder} disabled={disabled} searchable />
       break
     case 'multiselect':
       control = <Dropdown options={field.options ?? []} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={field.placeholder} disabled={disabled} searchable multiple />

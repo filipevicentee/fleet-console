@@ -5,6 +5,7 @@ import GenericFormPage from '../../components/GenericFormPage'
 import NewItemPage from '../../components/NewItemPage'
 import PolicyTest from '../../components/PolicyTest'
 import { withOptions } from '../../utils/fieldOptions'
+import { groupOptions } from '../../utils/groupChoice'
 import { newPolicyDefaults, policyFields } from '../policyFields'
 import { deletePolicies, saveBuiltinPolicy, savePolicy, type PolicyValues } from '../../api/actions'
 
@@ -29,7 +30,7 @@ export default function EditPolicyPage() {
     automation.data!.scripts.filter((s) => s.platform === platform).map((s) => ({ value: s.value, label: s.builtin ? `${s.name} (built in)` : s.name }))
   // The rest stay in the form unseen: the script choices depend on the platforms.
   const fields = withOptions(policyFields, {
-    groups: (groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+    groups: groupOptions(groups.data),
     script_windows: scripts('windows'),
     script_macos: scripts('darwin'),
   })
