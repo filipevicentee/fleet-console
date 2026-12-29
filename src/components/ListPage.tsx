@@ -6,7 +6,7 @@ import DataList, { type ColumnDef, type Row, type RowId } from './DataList'
 import BackCrumb, { type ParentPath } from './BackCrumb'
 import FilterButton from './FilterButton'
 import ListControls from './ListControls'
-import { exportColumns } from '../utils/exportColumns'
+import { saveCsv } from '../utils/csv'
 import { runAction } from '../utils/feedback'
 import type { FilterField, Filters } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
@@ -24,8 +24,8 @@ type Props<T extends Row> = {
   // Orange "Add ..." button at the end of the controls.
   add?: { label: string; onClick: () => void }
   link?: { label: ReactNode; icon: ReactNode; onClick: () => void } // a second, outlined button before "add"
-  // The file Export saves: every row the filters let through, on whatever page, and whatever is searched for.
-  exportAs?: { name: string; rows: T[] | (() => Promise<T[]>) }
+  // The file Export saves, for the lists where one is of use (src/exports).
+  exportAs?: { name: string; text: () => string | Promise<string> }
   search: ListSearch
   setSearch: (patch: ListSearch) => void
   columns: ColumnDef<T>[]
@@ -49,11 +49,11 @@ export default function ListPage<T extends Row>({ title, parent, description, to
   const filtered = !!filterFields?.some((f) => search.filters?.[f.id]?.length)
   const nothingMatches = [q && `Nothing matches "${q}"`, filtered && (q ? 'with these filters' : 'Nothing matches these filters')].filter(Boolean).join(' ')
 
-  const [exporting, setExporting] = useState(false)
-  const save = async ({ name, rows }: NonNullable<typeof exportAs>) => {
-    setExporting(true)
-    await runAction(async () => exportColumns(name, columns, typeof rows === 'function' ? await rows() : rows))
-    setExporting(false)
+  const [exporting, setExporting] = useState('') // the file being made: another tab has one of its own
+  const save = async ({ name, text }: NonNullable<typeof exportAs>) => {
+    setExporting(name)
+    await runAction(async () => saveCsv(name, await text()))
+    setExporting((current) => (current === name ? '' : current))
   }
 
   return (
@@ -76,7 +76,8 @@ export default function ListPage<T extends Row>({ title, parent, description, to
           }
           onSearchChange={(next) => setSearch({ q: next || undefined, page: undefined })}
           onExport={exportAs && (() => save(exportAs))}
-          exportDisabled={exporting || loading || !!error}
+          exporting={!!exporting && exporting === exportAs?.name}
+          exportDisabled={loading || !!error}
           actions={
             (add || link) && (
               <>

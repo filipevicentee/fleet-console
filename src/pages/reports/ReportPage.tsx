@@ -12,9 +12,10 @@ import DataList, { type ColumnDef } from '../../components/DataList'
 import { CodeBlock, DetailHeader, DetailState } from '../../components/Detail'
 import Dropdown from '../../components/Dropdown'
 import ListControls from '../../components/ListControls'
+import { answersCsv, type AnswerRow } from '../../exports/answers'
 import { searched } from '../../utils/clientList'
-import { exportColumns } from '../../utils/exportColumns'
-import { confirmAction, toastError } from '../../utils/feedback'
+import { saveCsv } from '../../utils/csv'
+import { confirmAction, runAction, toastError } from '../../utils/feedback'
 import { formatRelative } from '../../utils/format'
 import { PAGE_SIZES } from '../../utils/pagination'
 
@@ -131,8 +132,6 @@ function Loaded({ report: r }: { report: Report }) {
   )
 }
 
-type AnswerRow = { key: string; host_id: number; device: string; row: Record<string, string> }
-
 // The rows' columns, in the order the question names them (Fleet gives them by letter).
 function columnNames(rows: AnswerRow[], query: string) {
   const names = [...new Set(rows.flatMap((r) => Object.keys(r.row)))]
@@ -148,23 +147,24 @@ function Answers({ report, given, hosts }: { report: Report; given: ReportRun; h
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
+  const [exporting, setExporting] = useState(false)
 
-  const { rows, columns, failed, silent, empty } = useMemo(() => {
+  const { rows, names, columns, failed, silent, empty } = useMemo(() => {
     const byId = new Map(hosts.map((h) => [h.id, h.display_name]))
     const nameOf = (id: number) => byId.get(id) ?? `Device ${id}`
     const answered = given.results.filter((a) => !a.error)
     const rows: AnswerRow[] = answered.flatMap((a) => (a.rows ?? []).map((row, i) => ({ key: `${a.host_id}-${i}`, host_id: a.host_id, device: nameOf(a.host_id), row })))
     rows.sort((a, b) => a.device.localeCompare(b.device))
+    const names = columnNames(rows, report.query)
     const columns: ColumnDef<AnswerRow>[] = [
       { key: 'device', label: 'Device', width: 'minmax(160px, 1fr)' },
-      ...columnNames(rows, report.query).map((name): ColumnDef<AnswerRow> => ({
+      ...names.map((name): ColumnDef<AnswerRow> => ({
         key: `row:${name}`, label: name, width: 'minmax(150px, 1fr)',
         render: (r) => (r.row[name] ? <span title={r.row[name]}>{r.row[name]}</span> : <span className="text-text-3">-</span>),
-        exportValue: (r) => r.row[name],
       })),
     ]
     return {
-      rows, columns,
+      rows, names, columns,
       failed: given.results.filter((a) => a.error).map((a) => ({ device: nameOf(a.host_id), error: a.error ?? '' })),
       silent: given.asked.filter((id) => !given.results.some((a) => a.host_id === id)).map(nameOf),
       empty: answered.filter((a) => !a.rows?.length).map((a) => nameOf(a.host_id)),
@@ -173,6 +173,11 @@ function Answers({ report, given, hosts }: { report: Report; given: ReportRun; h
 
   const found = searched(rows, q, (r) => [r.device, ...Object.values(r.row)])
   const answered = given.results.length - failed.length
+  const save = async () => {
+    setExporting(true)
+    await runAction(async () => saveCsv(`${report.name}.csv`, await answersCsv(rows, names)))
+    setExporting(false)
+  }
   const some = (names: string[]) => (names.length > 8 ? `${names.slice(0, 8).join(', ')} and ${names.length - 8} more` : names.join(', '))
 
   return (
@@ -187,7 +192,8 @@ function Answers({ report, given, hosts }: { report: Report; given: ReportRun; h
               setQ(next)
               setPage(1)
             }}
-            onExport={() => exportColumns(`${report.name}.csv`, columns, rows)}
+            onExport={save}
+            exporting={exporting}
           />
         )
       }

@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { ShieldCheck, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
+import { policiesCsv } from '../exports/policies'
 import { YES_NO, type FilterField, type Matchers } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
 import { canEdit, useMe } from '../api/auth'
@@ -24,13 +25,11 @@ const columns: ColumnDef<PolicyRow>[] = [
         {p.builtin && <span className="shrink-0 rounded border border-border px-1.5 text-xs text-text-3">Built-in</span>}
       </span>
     ),
-    exportValue: (p) => p.name,
   },
   { key: 'platform', label: 'Platform', width: 'minmax(130px, 1fr)' },
   {
     key: 'groups', label: 'Groups', width: 'minmax(160px, 1.2fr)',
     render: (p) => <span className="block truncate">{groupsOf(p)}</span>,
-    exportValue: groupsOf,
   },
   { key: 'passing', label: 'Passing', width: '100px' },
   {
@@ -38,7 +37,6 @@ const columns: ColumnDef<PolicyRow>[] = [
     label: 'Failing',
     width: '100px',
     render: (p) => <span className={p.failing > 0 ? 'text-destructive' : ''}>{p.failing}</span>,
-    exportValue: (p) => p.failing,
   },
   {
     key: 'on_failure',
@@ -81,7 +79,7 @@ export default function PoliciesPage() {
       link={{ label: <>Built-in<span className="max-sm:hidden"> policies</span></>, icon: <ShieldCheck />, onClick: () => navigate({ to: '/policies/built-in' }) }}
       add={editable ? { label: 'Add Policy', onClick: () => navigate({ to: '/policies/new' }) } : undefined}
       selectable={editable}
-      exportAs={{ name: 'policies.csv', rows: matching }}
+      exportAs={{ name: 'policies.csv', text: () => policiesCsv(matching) }}
       search={search}
       setSearch={setSearch}
       searchHint="Search by name"

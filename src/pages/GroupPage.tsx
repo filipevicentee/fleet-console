@@ -19,7 +19,7 @@ type GroupHost = NonNullable<GroupDetail['hosts']>[number]
 
 const hostColumns: ColumnDef<GroupHost>[] = [
   { key: 'display_name', label: 'Host Name', width: 'minmax(200px, 2fr)' },
-  { key: 'platform', label: 'Platform', width: '120px', render: (h) => platformLabel(h.platform), exportValue: (h) => platformLabel(h.platform) },
+  { key: 'platform', label: 'Platform', width: '120px', render: (h) => platformLabel(h.platform) },
   { key: 'hardware_serial', label: 'Serial Number', width: 'minmax(140px, 1fr)' },
 ]
 

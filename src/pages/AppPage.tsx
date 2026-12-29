@@ -48,7 +48,6 @@ function Devices({ app, editable }: { app: CatalogApp; editable: boolean }) {
         : d.behind ? <span className="flex items-center gap-2"><Badge color="yellow">Update available</Badge>{d.behind_since && <span className="text-xs text-text-3">since {formatRelative(d.behind_since)}</span>}</span>
         : app.version_state === 'verified' ? <Badge color="green">Current</Badge>
         : <span className="text-text-3">-</span>,
-      exportValue: (d) => (d.behind ? 'Update available' : ''),
     },
     {
       key: 'update', label: '', width: '110px',
@@ -56,7 +55,6 @@ function Devices({ app, editable }: { app: CatalogApp; editable: boolean }) {
         editable && d.behind && !d.installing ? (
           <Button size="sm" variant="outlined" onClick={(e) => { e.stopPropagation(); update(d) }}>Update</Button>
         ) : null,
-      exportValue: () => '',
     },
   ]
   const versions = app.versions ?? []

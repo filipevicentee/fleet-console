@@ -20,14 +20,13 @@ const versionColumns: ColumnDef<VersionRow>[] = [
     label: 'Vulnerabilities',
     width: '130px',
     render: (v) => (v.cves.length ? <span className="text-destructive">{v.cves.length}</span> : <span className="text-text-3">0</span>),
-    exportValue: (v) => v.cves.join(' '),
   },
   { key: 'hosts_count', label: 'Devices', width: '100px' },
 ]
 
 type CveRow = { cve: string; versions: string }
 const cveColumns: ColumnDef<CveRow>[] = [
-  { key: 'cve', label: 'Vulnerability', width: 'minmax(200px, 1fr)', render: (c) => <span className="font-mono text-[13px]">{c.cve}</span>, exportValue: (c) => c.cve },
+  { key: 'cve', label: 'Vulnerability', width: 'minmax(200px, 1fr)', render: (c) => <span className="font-mono text-[13px]">{c.cve}</span> },
   { key: 'versions', label: 'In versions', width: 'minmax(200px, 2fr)' },
 ]
 

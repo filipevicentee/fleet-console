@@ -1,11 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { Trash2 } from 'lucide-react'
+import { Download, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
 import type { FilterField } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
 import { canEdit, useMe } from '../api/auth'
-import { askDeleteScripts, scriptSearchText, useScriptActions, useScriptList, type ScriptRow } from '../lists/scripts'
+import { askDeleteScripts, saveScripts, scriptSearchText, useScriptActions, useScriptList, type ScriptRow } from '../lists/scripts'
 import { clientList } from '../utils/clientList'
 
 const route = getRouteApi('/scripts/')
@@ -27,14 +27,12 @@ export default function ScriptsPage() {
 
   const { all, loading, error } = useScriptList()
   const rowActions = useScriptActions()
-  const { rows, total, matching } = clientList(all, search, scriptSearchText, { platform: (s, v) => s.platform === v })
+  const { rows, total } = clientList(all, search, scriptSearchText, { platform: (s, v) => s.platform === v })
 
   return (
     <ListPage
       title="Scripts"
       add={editable ? { label: 'Add Script', onClick: () => navigate({ to: '/scripts/new' }) } : undefined}
-      selectable={editable}
-      exportAs={{ name: 'scripts.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
       searchHint="Search by name"
@@ -48,7 +46,10 @@ export default function ScriptsPage() {
       emptyHint="Scripts you upload show here."
       onRowClick={(r) => navigate({ to: '/scripts/$id', params: { id: String(r.id) } })}
       rowActions={rowActions}
-      bulkActions={editable ? (sel) => [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDeleteScripts(sel) }] : undefined}
+      bulkActions={(sel) => [
+        { label: 'Download', icon: Download, onSelect: () => saveScripts(sel) },
+        ...(editable ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDeleteScripts(sel) }] : []),
+      ]}
     />
   )
 }

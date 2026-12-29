@@ -22,8 +22,6 @@ export type ColumnDef<T extends Row = Row> = {
   badge?: BadgeMap
   // Custom cell; wins over format and badge.
   render?: (row: T) => ReactNode
-  // Text for CSV export when the cell is custom.
-  exportValue?: (row: T) => unknown
 }
 
 type Props<T extends Row> = {

@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
+import { appsCsv } from '../exports/apps'
 import type { FilterField, Matchers } from '../utils/filters'
 import type { ListSearch } from '../utils/listSearch'
 import { appSearchText, askRemoveApps, useAppActions, useAppList, type AppRow } from '../lists/apps'
@@ -29,7 +30,6 @@ const columns: ColumnDef<AppRow>[] = [
           {a.behind > 0 && <Badge color="yellow">{a.behind} behind</Badge>}
         </span>
       ),
-    exportValue: (a) => `${a.installed} installed, ${a.behind} behind (${a.on_versions})`,
   },
   {
     key: 'groups',
@@ -42,7 +42,6 @@ const columns: ColumnDef<AppRow>[] = [
         {a.hidden && <Badge>Hidden</Badge>}
       </span>
     ),
-    exportValue: (a) => `${offeredTo(a)}${a.required ? ' (required)' : ''}${a.hidden ? ' (hidden on devices)' : ''}`,
   },
   {
     key: 'source',
@@ -78,7 +77,7 @@ export default function AppCatalogPage() {
     <ListPage
       title="Apps"
       add={{ label: 'Add App', onClick: () => navigate({ to: '/app-catalog/new' }) }}
-      exportAs={{ name: 'apps.csv', rows: matching }}
+      exportAs={{ name: 'apps.csv', text: () => appsCsv(matching) }}
       search={search}
       setSearch={setSearch}
       searchHint="Search by name"

@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Download, ExternalLink, Pencil, Trash2 } from 'lucide-react'
-import { deleteScripts, downloadScript } from '../api/actions'
+import { deleteScripts, downloadScripts } from '../api/actions'
 import { canEdit, useMe } from '../api/auth'
 import { useScripts } from '../api/fleet'
 import type { MenuItem } from '../components/ActionMenu'
@@ -22,6 +22,8 @@ export function useScriptList() {
 
 export const scriptSearchText = (s: ScriptRow) => [s.name]
 
+export const saveScripts = (rows: ScriptRow[]) => runAction(() => downloadScripts(rows))
+
 export function askDeleteScripts(rows: ScriptRow[]) {
   confirmAction({
     title: rows.length === 1 ? `Delete "${rows[0].name}"?` : `Delete ${rows.length} scripts?`,
@@ -40,7 +42,7 @@ export function useScriptActions() {
     return [
       { label: 'Open', icon: ExternalLink, onSelect: () => navigate({ to: '/scripts/$id', params }) },
       ...(editable ? [{ label: 'Edit', icon: Pencil, onSelect: () => navigate({ to: '/scripts/$id/edit', params }) }] : []),
-      { label: 'Download', icon: Download, onSelect: () => runAction(() => downloadScript(s.id, s.name)) },
+      { label: 'Download', icon: Download, onSelect: () => saveScripts([s]) },
       ...(editable ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => askDeleteScripts([s]) }] : []),
     ]
   }

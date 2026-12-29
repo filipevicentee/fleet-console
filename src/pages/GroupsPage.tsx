@@ -18,7 +18,6 @@ const columns: ColumnDef<GroupRow>[] = [
     label: 'Enroll Secret',
     width: 'minmax(140px, 1fr)',
     render: (g) => (g.enroll_secret_linked ? 'Linked' : <span className="text-text-3">-</span>),
-    exportValue: (g) => (g.enroll_secret_linked ? 'Linked' : ''),
   },
 ]
 
@@ -30,14 +29,13 @@ export default function GroupsPage() {
 
   const { all, loading, error } = useGroupList()
   const rowActions = useGroupActions()
-  const { rows, total, matching } = clientList(all, search, groupSearchText)
+  const { rows, total } = clientList(all, search, groupSearchText)
 
   return (
     <ListPage
       title="Groups"
       add={editable ? { label: 'Add Group', onClick: () => navigate({ to: '/groups/new' }) } : undefined}
       selectable={editable}
-      exportAs={{ name: 'groups.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
       searchHint="Search by name"

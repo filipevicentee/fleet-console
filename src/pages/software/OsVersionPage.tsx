@@ -12,7 +12,7 @@ const route = getRouteApi('/software/os/$id')
 
 type CveRow = { cve: string; created_at: string }
 const cveColumns: ColumnDef<CveRow>[] = [
-  { key: 'cve', label: 'Vulnerability', width: 'minmax(200px, 2fr)', render: (c) => <span className="font-mono text-[13px]">{c.cve}</span>, exportValue: (c) => c.cve },
+  { key: 'cve', label: 'Vulnerability', width: 'minmax(200px, 2fr)', render: (c) => <span className="font-mono text-[13px]">{c.cve}</span> },
   { key: 'created_at', label: 'Detected', width: 'minmax(140px, 1fr)', format: 'relative' },
 ]
 

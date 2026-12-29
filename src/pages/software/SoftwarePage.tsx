@@ -1,8 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { allSoftwareTitles, allVulnerabilities, platformLabel, useOsVersions, useSoftwareTitles, useVulnerabilities, type OsVersionSummary, type SoftwareTitle, type Vulnerability } from '../../api/fleet'
+import { platformLabel, useOsVersions, useSoftwareTitles, useVulnerabilities, type OsVersionSummary, type SoftwareTitle, type Vulnerability } from '../../api/fleet'
 import type { ColumnDef } from '../../components/DataList'
 import ListPage from '../../components/ListPage'
 import SegmentedControl from '../../components/SegmentedControl'
+import { softwareCsv, vulnerabilitiesCsv } from '../../exports/software'
 import { clientList } from '../../utils/clientList'
 import { YES_NO, type FilterField } from '../../utils/filters'
 import { softwareSource, SOFTWARE_TYPES, sourcesOf } from '../../utils/software'
@@ -21,7 +22,6 @@ const softwareColumns: ColumnDef<SoftwareRow>[] = [
     label: 'Vulnerabilities',
     width: '130px',
     render: (s) => (s.cves ? <span className="text-destructive">{s.cves}</span> : <span className="text-text-3">0</span>),
-    exportValue: (s) => String(s.cves),
   },
   { key: 'hosts_count', label: 'Devices', width: '100px' },
 ]
@@ -32,7 +32,6 @@ const vulnColumns: ColumnDef<Vulnerability>[] = [
     label: 'Vulnerability',
     width: 'minmax(200px, 2fr)',
     render: (v) => <span className="font-mono text-[13px]">{v.cve}</span>,
-    exportValue: (v) => v.cve,
   },
   { key: 'hosts_count', label: 'Devices', width: '120px' },
   { key: 'created_at', label: 'Detected', width: 'minmax(140px, 1fr)', format: 'relative' },
@@ -47,7 +46,6 @@ const osColumns: ColumnDef<OsRow>[] = [
     label: 'Vulnerabilities',
     width: '130px',
     render: (o) => (o.vulnerabilities_count ? <span className="text-destructive">{o.vulnerabilities_count}</span> : <span className="text-text-3">0</span>),
-    exportValue: (o) => String(o.vulnerabilities_count),
   },
   { key: 'hosts_count', label: 'Devices', width: '100px' },
 ]
@@ -92,13 +90,12 @@ export default function SoftwarePage() {
   )
 
   if (tab === 'os') {
-    const { rows, total, matching } = clientList<OsRow>((osVersions.data ?? []).map((o) => ({ ...o, platform_label: platformLabel(o.platform) })), search, (o) => [o.name])
+    const { rows, total } = clientList<OsRow>((osVersions.data ?? []).map((o) => ({ ...o, platform_label: platformLabel(o.platform) })), search, (o) => [o.name])
     return (
       <ListPage
         title="Software"
         toolbar={tabs}
         selectable={false}
-        exportAs={{ name: 'operating-systems.csv', rows: matching }}
         search={search}
         setSearch={setSearch}
         searchHint="Search by name"
@@ -121,7 +118,7 @@ export default function SoftwarePage() {
         title="Software"
         toolbar={tabs}
         selectable={false}
-        exportAs={{ name: 'vulnerabilities.csv', rows: allVulnerabilities }}
+        exportAs={{ name: 'vulnerabilities.csv', text: vulnerabilitiesCsv }}
         search={search}
         setSearch={setSearch}
         searchHint="Search by name"
@@ -143,7 +140,7 @@ export default function SoftwarePage() {
       title="Software"
       toolbar={tabs}
       selectable={false}
-      exportAs={{ name: 'software.csv', rows: async () => (await allSoftwareTitles(softwareFilters)).map(softwareRow) }}
+      exportAs={{ name: 'software.csv', text: () => softwareCsv(softwareFilters) }}
       search={search}
       setSearch={setSearch}
       searchHint="Search by name"

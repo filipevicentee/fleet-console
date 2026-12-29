@@ -17,14 +17,13 @@ const route = getRouteApi('/scripts/$id/')
 const runColumns: ColumnDef<ScriptRun>[] = [
   { key: 'queued_at', label: 'When', width: '130px', format: 'relative' },
   { key: 'host_name', label: 'Device', width: 'minmax(140px, 1fr)' },
-  { key: 'started_by', label: 'Started by', width: 'minmax(180px, 1.5fr)', render: runStartedBy, exportValue: runStartedBy },
+  { key: 'started_by', label: 'Started by', width: 'minmax(180px, 1.5fr)', render: runStartedBy },
   {
     key: 'result', label: 'Result', width: 'minmax(170px, 1fr)',
     render: (r) => {
       const res = forkRunResult(r)
       return <Badge color={res.color}>{res.label}</Badge>
     },
-    exportValue: (r) => forkRunResult(r).label,
   },
 ]
 

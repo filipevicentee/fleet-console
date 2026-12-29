@@ -51,7 +51,6 @@ const runColumns: ColumnDef<ScriptRun>[] = [
       const res = forkRunResult(r)
       return <Badge color={res.color}>{res.label}</Badge>
     },
-    exportValue: (r) => forkRunResult(r).label,
   },
 ]
 

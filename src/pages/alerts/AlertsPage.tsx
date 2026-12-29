@@ -3,12 +3,13 @@ import { ModalPresence } from '../../components/Modal'
 import { getRouteApi } from '@tanstack/react-router'
 import { Ban, Check, Download, ExternalLink } from 'lucide-react'
 import { canEdit, useMe } from '../../api/auth'
-import { allNotifications, allScriptRuns, hostSearchText, useAllHosts, useAutomation, useNotificationLists, useScriptRuns, type ScriptRun } from '../../api/fleet'
+import { allNotifications, hostSearchText, useAllHosts, useAutomation, useNotificationLists, useScriptRuns, type ScriptRun } from '../../api/fleet'
 import Badge from '../../components/Badge'
 import type { ColumnDef } from '../../components/DataList'
 import ListPage from '../../components/ListPage'
 import SegmentedControl from '../../components/SegmentedControl'
 import Toggle from '../../components/Toggle'
+import { notificationsCsv } from '../../exports/alerts'
 import { formatDateTime } from '../../utils/format'
 import { clientList } from '../../utils/clientList'
 import { LAST_OPTIONS, matchesFilters, matchesTime, type FilterField, type Filters, type Matchers } from '../../utils/filters'
@@ -34,14 +35,12 @@ const notificationColumns: ColumnDef<Notification>[] = [
       // A closed entry keeps its level, greyed, so the open ones stand out.
       return <Badge color={n.needs_attention && !n.open ? 'gray' : sev.color}>{sev.label}</Badge>
     },
-    exportValue: (n) => SEVERITY_BADGE[severityOf(n.type)].label,
   },
-  { key: 'type', label: 'Type', width: 'minmax(150px, 1fr)', render: (n) => TYPE_LABELS[n.type] ?? n.type, exportValue: (n) => TYPE_LABELS[n.type] ?? n.type },
+  { key: 'type', label: 'Type', width: 'minmax(150px, 1fr)', render: (n) => TYPE_LABELS[n.type] ?? n.type },
   { key: 'host_name', label: 'Device', width: 'minmax(130px, 1fr)' },
   {
     key: 'what', label: 'What happened', width: 'minmax(260px, 3fr)',
     render: (n) => <span className="block truncate" title={sentence(n)}>{sentence(n)}</span>,
-    exportValue: (n) => [sentence(n), n.detail, n.link].filter(Boolean).join(' | '),
   },
   when('created_at'),
   {
@@ -51,7 +50,6 @@ const notificationColumns: ColumnDef<Notification>[] = [
         {n.needs_attention ? statusText(n) : '-'}
       </span>
     ),
-    exportValue: statusText,
   },
 ]
 
@@ -59,14 +57,13 @@ const runColumns: ColumnDef<ScriptRun>[] = [
   when('queued_at'),
   { key: 'host_name', label: 'Device', width: 'minmax(140px, 1fr)' },
   { key: 'script_name', label: 'Script', width: 'minmax(200px, 1.5fr)' },
-  { key: 'started_by', label: 'Started by', width: 'minmax(220px, 1.5fr)', render: runStartedBy, exportValue: runStartedBy },
+  { key: 'started_by', label: 'Started by', width: 'minmax(220px, 1.5fr)', render: runStartedBy },
   {
     key: 'result', label: 'Result', width: 'minmax(170px, 1fr)',
     render: (r) => {
       const res = forkRunResult(r)
       return <Badge color={res.color}>{res.label}</Badge>
     },
-    exportValue: (r) => forkRunResult(r).label,
   },
 ]
 
@@ -160,7 +157,6 @@ export default function AlertsPage() {
           </div>
         }
         selectable={false}
-        exportAs={{ name: 'automatic-runs.csv', rows: async () => (await allScriptRuns()).filter((r) => matchesFilters(r, search.filters ?? {}, runMatchers)) }}
         search={search}
         setSearch={setSearch}
         searchHint="Name, serial or user"
@@ -192,7 +188,7 @@ export default function AlertsPage() {
       title="Alerts"
       toolbar={<div className="w-72">{tabs}</div>}
       selectable={editable}
-      exportAs={{ name: 'notifications.csv', rows: async () => ((await allNotifications(wanted)) as Notification[]).filter((n) => matchesFilters(n, filters, notificationMatchers)) }}
+      exportAs={{ name: 'notifications.csv', text: async () => notificationsCsv(((await allNotifications(wanted)) as Notification[]).filter((n) => matchesFilters(n, filters, notificationMatchers))) }}
       search={search}
       setSearch={setSearch}
       searchHint="Name, serial or user"

@@ -24,12 +24,11 @@ export type ArchivedKey = {
 const columns: ColumnDef<ArchivedKey>[] = [
   { key: 'device', label: 'Device', width: 'minmax(180px, 1.5fr)' },
   { key: 'serial', label: 'Serial number', width: 'minmax(140px, 1fr)' },
-  { key: 'key_id', label: 'Key ID', width: 'minmax(200px, 1.5fr)', render: (k) => <span className="font-mono text-[13px]">{k.key_id}</span>, exportValue: (k) => k.key_id },
+  { key: 'key_id', label: 'Key ID', width: 'minmax(200px, 1.5fr)', render: (k) => <span className="font-mono text-[13px]">{k.key_id}</span> },
   { key: 'stored_at', label: 'Stored in Fleet', width: 'minmax(130px, 1fr)', format: 'relative' },
   {
     key: 'last_shown_at', label: 'Last shown', width: 'minmax(120px, 1fr)', format: 'relative',
     render: (k) => (k.last_shown_at ? <span title={formatDateTime(k.last_shown_at)}>{formatRelative(k.last_shown_at)}</span> : <span className="text-text-3">Never</span>),
-    exportValue: (k) => k.last_shown_at ?? 'Never',
   },
 ]
 

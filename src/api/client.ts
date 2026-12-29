@@ -59,7 +59,8 @@ async function request(method: string, path: string, body?: unknown, token = get
     },
     body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
-  const text = await res.text()
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  const text = new TextDecoder().decode(bytes)
   let data: unknown = undefined
   try {
     data = text ? JSON.parse(text) : undefined
@@ -78,7 +79,7 @@ async function request(method: string, path: string, body?: unknown, token = get
     const reason = err.errors?.find((e) => e.reason)?.reason
     throw new ApiError(res.status, reason || err.message || (res.status === 502 || res.status === 504 ? 'Fleet could not be reached.' : `Fleet answered ${res.status}.`), fields)
   }
-  return { text, data }
+  return { bytes, text, data }
 }
 
 export async function api<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
@@ -88,4 +89,8 @@ export async function api<T>(method: string, path: string, body?: unknown, token
 // For Fleet's answers that are not JSON, such as a saved script's contents.
 export async function apiText(path: string): Promise<string> {
   return (await request('GET', path)).text
+}
+// The same, exactly as it is stored: for files that are saved again.
+export async function apiBytes(path: string) {
+  return (await request('GET', path)).bytes
 }

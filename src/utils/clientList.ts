@@ -7,7 +7,7 @@ type Text<T> = (row: T) => (string | null | undefined)[]
 export const searched = <T>(rows: T[], q: string | undefined, text: Text<T>) => (q ? rows.filter((row) => text(row).some((t) => contains(t, q))) : rows)
 
 // Search, filter and page a list that came whole from Fleet. `matching` is every row the filters let
-// through, whatever is searched for: what an export holds.
+// through, whatever is searched for: what an export is about.
 export function clientList<T>(all: T[], search: ListSearch, text: Text<T>, matchers: Matchers<T> = {}) {
   const { q, filters = {} } = search
   const matching = all.filter((row) => matchesFilters(row, filters, matchers))

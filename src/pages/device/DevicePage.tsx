@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ModalPresence } from '../../components/Modal'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { Ban, ChevronDown, Eraser, ExternalLink, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
+import { Ban, ChevronDown, Download, Eraser, ExternalLink, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
   isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostApps, useHostScriptActivities, useHostSoftware, useHostUsedBy, currentVersionText,
-  useLockStatus, useScriptResult, useScriptRuns, type HostDetails, type HostScriptActivity, type HostSoftware, type HostStatus,
+  useLockStatus, useScriptResult, useScriptRuns, type HostApp, type HostDetails, type HostScriptActivity, type HostSoftware, type HostStatus,
 } from '../../api/fleet'
 import ActionMenu, { type MenuItem } from '../../components/ActionMenu'
 import Badge, { type BadgeColor } from '../../components/Badge'
@@ -15,6 +15,7 @@ import { Button } from '../../components/Button'
 import Card from '../../components/Card'
 import SegmentedControl from '../../components/SegmentedControl'
 import DataList, { type ColumnDef } from '../../components/DataList'
+import { adminsUnknown, isAdminGroup, localAccounts } from '../../utils/accounts'
 import { formatBytes, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { PAGE_SIZES } from '../../utils/pagination'
 import { softwareSource } from '../../utils/software'
@@ -25,6 +26,7 @@ import DeviceDialog, { type DialogKind } from './DeviceDialogs'
 import RecoveryKeyCard from './RecoveryKeyCard'
 import AgentProtectionCard from './AgentProtectionCard'
 import { installApp } from '../../api/actions'
+import { refresh } from '../../api/queryClient'
 import { confirmAction } from '../../utils/feedback'
 
 const route = getRouteApi('/devices/$id/')
@@ -35,12 +37,6 @@ const STATUS: Record<HostStatus, { label: string; color: BadgeColor }> = {
   new: { label: 'New', color: 'blue' },
   missing: { label: 'Missing', color: 'red' },
 }
-
-// The systems' own accounts, left out of Change password as in the fork, and of the list of accounts.
-const SYSTEM_ACCOUNTS = new Set(['guest', 'defaultaccount', 'wdagutilityaccount', 'administrator', 'root'])
-// Windows names the group in its own language: Administradores, Administrateurs, Amministratori.
-const isAdminGroup = (group?: string | null) => /^(admin|ammin)istr/i.test(group ?? '')
-const localAccounts = (host: HostDetails) => (host.users ?? []).filter((u) => !SYSTEM_ACCOUNTS.has(u.username.toLowerCase()))
 
 // Fleet's own judgement of each battery ("Normal" or "Service recommended"), with its charge cycles when reported.
 const batteryText = (host: HostDetails) =>
@@ -107,58 +103,72 @@ function Policies({ host }: { host: HostDetails }) {
   )
 }
 
+function AppStatus({ app: a }: { app: HostApp }) {
+  if (a.installing) return <Badge color="blue">Installing</Badge>
+  if (!a.installed) return <Badge>Not reported</Badge>
+  if (a.behind) return <Badge color="yellow">Update available</Badge>
+  return a.version_state === 'verified' ? <Badge color="green">Current</Badge> : <Badge>Installed</Badge>
+}
+
+const appColumns: ColumnDef<HostApp>[] = [
+  {
+    key: 'name', label: 'App', width: 'minmax(200px, 2fr)',
+    render: (a) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate">{a.name}</span>
+        {a.required && a.offered && <Badge color="blue">Required</Badge>}
+      </span>
+    ),
+  },
+  {
+    key: 'installed_version', label: 'Installed Version', width: 'minmax(140px, 1fr)',
+    render: (a) => (a.installed ? a.installed_version || 'No version reported' : <span className="text-text-3">-</span>),
+  },
+  {
+    key: 'current_version', label: 'Current Version', width: 'minmax(140px, 1fr)',
+    render: (a) => (a.version_state === 'verified' ? a.current_version : <span className="text-text-3">{currentVersionText(a)}</span>),
+  },
+  { key: 'status', label: 'Status', width: 'minmax(150px, 1fr)', render: (a) => <AppStatus app={a} /> },
+]
+
 // The catalog's apps on this device: the version it has (Fleet's software inventory, about hourly)
 // against the current one. Behind is a warning; Update installs the current version.
 function Apps({ hostId, hostName, editable }: { hostId: number; hostName: string; editable: boolean }) {
+  const navigate = useNavigate()
   const apps = useHostApps(hostId)
   // Installed and required ones: what else the device could install is on its own App catalog page.
   const list = (apps.data ?? []).filter((a) => a.installed || a.installing || (a.required && a.offered))
   const behind = list.filter((a) => a.behind).length
   if (apps.isPending || apps.error || list.length === 0) return null
+  const open = (a: HostApp) => navigate({ to: '/app-catalog/$id', params: { id: String(a.id) } })
+  const askUpdate = (a: HostApp) =>
+    confirmAction({
+      title: `Update ${a.name} on ${hostName}?`,
+      description: `Fleet installs the current version (${a.current_version}) over ${a.installed_version}, when the device is online.`,
+      confirmLabel: 'Update',
+      run: () => installApp(a.id, hostId),
+      done: 'Update asked for.',
+    })
   return (
     <Card title={behind ? `Catalog apps · ${behind} behind` : 'Catalog apps'} link={editable ? { label: 'App catalog', to: '/app-catalog' } : undefined}>
-      <ul className="-mx-2 flex flex-col">
-        {list.map((a) => (
-          <li key={a.id} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm">
-            {editable ? (
-              <Link to="/app-catalog/$id" params={{ id: String(a.id) }} className="min-w-0 flex-1 truncate text-text-1 hover:underline">{a.name}</Link>
-            ) : (
-              <span className="min-w-0 flex-1 truncate text-text-1">{a.name}</span>
-            )}
-            <span className="shrink-0 text-text-3">{a.installed ? `Installed: ${a.installed_version || 'no version reported'}` : a.installing ? 'Not installed yet' : 'Not reported by the device'}</span>
-            {a.required && a.offered && <Badge>Required</Badge>}
-            {a.installing ? <Badge color="blue">Installing</Badge>
-              : a.behind ? <Badge color="yellow">Update available (has {a.installed_version}, current {a.current_version})</Badge>
-              : !a.installed ? null
-              : a.version_state === 'verified' ? <Badge color="green">Current</Badge>
-              : <Badge>{currentVersionText(a)}</Badge>}
-            {editable && a.behind && !a.installing && (
-              <Button
-                size="sm"
-                variant="outlined"
-                onClick={() =>
-                  confirmAction({
-                    title: `Update ${a.name} on ${hostName}?`,
-                    description: `Fleet installs the current version (${a.current_version}) over ${a.installed_version}, when the device is online.`,
-                    confirmLabel: 'Update',
-                    run: () => installApp(a.id, hostId),
-                    done: 'Update asked for.',
-                  })
-                }
-              >
-                Update
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <DataList
+        rows={list}
+        columns={appColumns}
+        getId={(a) => a.id}
+        // The App Catalog is not for observers.
+        onRowClick={editable ? open : undefined}
+        rowActions={editable ? (a) => [
+          { label: 'Open', icon: ExternalLink, onSelect: () => open(a) },
+          ...(a.behind && !a.installing ? [{ label: 'Update', icon: Download, onSelect: () => askUpdate(a) }] : []),
+        ] : undefined}
+      />
     </Card>
   )
 }
 
 type SoftwareRow = HostSoftware & { version: string; type: string }
 const softwareColumns: ColumnDef<SoftwareRow>[] = [
-  { key: 'name', label: 'Name', width: 'minmax(220px, 2fr)', render: (s) => s.display_name || s.name, exportValue: (s) => s.display_name || s.name },
+  { key: 'name', label: 'Name', width: 'minmax(220px, 2fr)', render: (s) => s.display_name || s.name },
   { key: 'version', label: 'Version', width: 'minmax(120px, 1fr)' },
   { key: 'type', label: 'Type', width: 'minmax(120px, 1fr)' },
 ]
@@ -203,7 +213,7 @@ const runColumns: ColumnDef<DeviceRun>[] = [
   { key: 'created_at', label: 'When', width: '130px', format: 'relative' },
   { key: 'script_name', label: 'Script', width: 'minmax(170px, 1.5fr)' },
   { key: 'started_by', label: 'Started by', width: 'minmax(160px, 1.5fr)' },
-  { key: 'result', label: 'Result', width: 'minmax(190px, 1fr)', render: (r) => <RunResultCell run={r} />, exportValue: () => '' },
+  { key: 'result', label: 'Result', width: 'minmax(190px, 1fr)', render: (r) => <RunResultCell run={r} /> },
 ]
 
 function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string; editable: boolean }) {
@@ -213,6 +223,13 @@ function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
   const all = deviceRuns(activities.data ?? [], ours.data ?? [], hostId)
+  // A script that is through may have changed what the page shows: the server asks the device to report again.
+  const waiting = activities.data?.filter((a) => a.waiting).length
+  const before = useRef(waiting)
+  useEffect(() => {
+    if (waiting !== undefined && waiting < (before.current ?? 0)) void refresh(['host', hostId])
+    before.current = waiting
+  }, [waiting, hostId])
   const rows = all.slice((page - 1) * per, page * per)
   const open = (r: DeviceRun) => navigate({ to: '/script-runs/$executionId', params: { executionId: r.execution_id }, search: { name: r.script_name } })
   return (
@@ -247,10 +264,10 @@ function UsedBy({ hostId, editable, onEdit }: { hostId: number; editable: boolea
   )
 }
 
-// The people's accounts on the device itself. Fleet knows one group per account: on Windows that tells the
-// administrators, on a Mac it does not.
+// The people's accounts on the device itself.
 function Accounts({ host }: { host: HostDetails }) {
   const accounts = localAccounts(host).sort((a, b) => a.username.localeCompare(b.username))
+  const unknown = adminsUnknown(host)
   return (
     <Card title={accounts.length ? `Local accounts · ${accounts.length}` : 'Local accounts'}>
       {accounts.length === 0 ? (
@@ -260,12 +277,12 @@ function Accounts({ host }: { host: HostDetails }) {
           {accounts.map((a) => (
             <li key={`${a.uid}-${a.username}`} className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0 truncate text-text-1" title={a.username}>{a.username}</span>
-              {isWindows(host.platform) && (isAdminGroup(a.groupname) ? <Badge color="yellow">Administrator</Badge> : <span className="shrink-0 text-text-3">{a.groupname}</span>)}
+              {isAdminGroup(a.groupname) ? <Badge color="yellow">Administrator</Badge> : !unknown && <span className="shrink-0 text-text-3">{isWindows(host.platform) ? a.groupname : 'Standard'}</span>}
             </li>
           ))}
         </ul>
       )}
-      {!isWindows(host.platform) && accounts.length > 0 && <span className="text-sm text-text-3">A Mac does not tell Fleet which of them are administrators.</span>}
+      {unknown && accounts.length > 0 && <span className="text-sm text-text-3">This Mac has not told Fleet yet which of them are administrators.</span>}
     </Card>
   )
 }

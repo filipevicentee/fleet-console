@@ -1,7 +1,10 @@
-import { api, ApiError, apiText, withQuery } from './client'
+import { api, apiBytes, ApiError, withQuery } from './client'
 import { queryClient, refresh } from './queryClient'
+import { eachOf } from '../utils/eachOf'
 import { refetchAsked } from '../utils/refetch'
-import { queuedBatchRun, runCanceled, type BatchDevice, type GroupAssignments, type ReportAnswer, type ReportRun } from './fleet'
+import { saveFile } from '../utils/saveFile'
+import { saveZip } from '../utils/zip'
+import { queuedBatchRun, runCanceled, type BatchDevice, type GroupAssignments, type ReportAnswer, type ReportRun, type Script } from './fleet'
 
 // Every change the app makes in Fleet. Each one reads again what it changed.
 
@@ -461,12 +464,11 @@ export async function deleteApnsCertificate() {
   await refresh(['config'], ['apns'])
 }
 
-// Not a change: the script's text, saved as a file.
-export async function downloadScript(id: number, name: string) {
-  const text = await apiText(withQuery(`/scripts/${id}`, { alt: 'media' }))
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  Object.assign(document.createElement('a'), { href: url, download: name }).click()
-  URL.revokeObjectURL(url)
+// Not a change: the scripts, saved as they are. One as its own file, several as one .zip.
+export async function downloadScripts(scripts: Pick<Script, 'id' | 'name' | 'updated_at'>[]) {
+  const files = await eachOf(scripts, async ({ id, name, updated_at }) => ({ name, bytes: await apiBytes(withQuery(`/scripts/${id}`, { alt: 'media' })), at: new Date(updated_at) }))
+  if (files.length === 1) saveFile(files[0].name, files[0].bytes, 'text/plain')
+  else saveZip('scripts.zip', files)
 }
 
 // --- Configuration profiles ---------------------------------------------------

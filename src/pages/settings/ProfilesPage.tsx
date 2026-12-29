@@ -18,7 +18,7 @@ export default function ProfilesPage() {
   const mdm = useMdmOn()
   const on = mdm.apple || mdm.windows
   const profiles = useProfiles(on)
-  const { rows, total, matching } = clientList(profiles.data ?? [], search, (p) => [p.name, p.description])
+  const { rows, total } = clientList(profiles.data ?? [], search, (p) => [p.name, p.description])
 
   const columns: ColumnDef<Profile>[] = [
     {
@@ -29,9 +29,8 @@ export default function ProfilesPage() {
           {isBuiltin(p) && <Badge>Built-in</Badge>}
         </span>
       ),
-      exportValue: (p) => p.name,
     },
-    { key: 'platform', label: 'Platform', width: '120px', render: (p) => platformLabel(p.platform), exportValue: (p) => platformLabel(p.platform) },
+    { key: 'platform', label: 'Platform', width: '120px', render: (p) => platformLabel(p.platform) },
     { key: 'description', label: 'Description', width: 'minmax(220px, 2fr)' },
     { key: 'updated_at', label: 'Last Updated', width: '150px', format: 'relative' },
   ]
@@ -45,7 +44,6 @@ export default function ProfilesPage() {
       parent={{ label: 'Settings', to: '/settings' }}
       add={on ? { label: 'New Profile', onClick: () => navigate({ to: '/settings/profiles/new' }) } : undefined}
       link={mdm.loading || (mdm.apple && mdm.windows) ? undefined : setUp}
-      exportAs={{ name: 'profiles.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
       searchHint="Name or description"

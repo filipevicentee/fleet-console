@@ -5,6 +5,7 @@ import { canEdit, useMe } from '../api/auth'
 import { hostSearchText } from '../api/fleet'
 import type { ColumnDef } from '../components/DataList'
 import ListPage from '../components/ListPage'
+import { devicesCsv } from '../exports/devices'
 import { refetchDevices, useDeviceActions, useDeviceList, type Device } from '../lists/devices'
 import { clientList } from '../utils/clientList'
 import { contains, LAST_OPTIONS, matchesTime, OVER_OPTIONS, type FilterField, type Matchers } from '../utils/filters'
@@ -79,7 +80,7 @@ export default function DevicesPage() {
   return (
     <ListPage
       title="Devices"
-      exportAs={{ name: 'devices.csv', rows: matching }}
+      exportAs={{ name: 'devices.csv', text: () => devicesCsv(matching) }}
       search={search}
       setSearch={setSearch}
       searchHint="Name, serial or user"

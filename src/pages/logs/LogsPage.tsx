@@ -5,6 +5,7 @@ import { useLogs, type LogEntry } from '../../api/fleet'
 import type { ColumnDef } from '../../components/DataList'
 import ListPage from '../../components/ListPage'
 import { ModalPresence } from '../../components/Modal'
+import { logsCsv } from '../../exports/logs'
 import { clientList } from '../../utils/clientList'
 import { LAST_OPTIONS, matchesTime, type FilterField, type Matchers } from '../../utils/filters'
 import type { ListSearch } from '../../utils/listSearch'
@@ -15,12 +16,11 @@ const route = getRouteApi('/logs')
 
 const columns: ColumnDef<LogEntry>[] = [
   { key: 'created_at', label: 'When', width: '130px', format: 'relative' },
-  { key: 'who', label: 'Who', width: 'minmax(150px, 1fr)', render: (e) => whoOf(e) || <span className="text-text-3">-</span>, exportValue: (e) => whoOf(e) },
-  { key: 'what', label: 'What', width: 'minmax(300px, 3fr)', render: (e) => <span title={whatOf(e)}>{whatOf(e)}</span>, exportValue: whatOf },
+  { key: 'who', label: 'Who', width: 'minmax(150px, 1fr)', render: (e) => whoOf(e) || <span className="text-text-3">-</span> },
+  { key: 'what', label: 'What', width: 'minmax(300px, 3fr)', render: (e) => <span title={whatOf(e)}>{whatOf(e)}</span> },
   {
     key: 'device', label: 'Device', width: 'minmax(150px, 1fr)',
     render: (e) => (devicesOf(e).length ? <span title={devicesOf(e).join(', ')}>{devicesOf(e).join(', ')}</span> : <span className="text-text-3">-</span>),
-    exportValue: (e) => devicesOf(e).join(', '),
   },
 ]
 
@@ -62,7 +62,7 @@ export default function LogsPage() {
       <ListPage
         title="Logs"
         selectable={false}
-        exportAs={{ name: 'logs.csv', rows: matching }}
+        exportAs={{ name: 'logs.csv', text: () => logsCsv(matching) }}
         search={search}
         setSearch={setSearch}
         searchHint="Person, device or action"

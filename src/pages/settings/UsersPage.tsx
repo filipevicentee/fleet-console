@@ -39,7 +39,6 @@ const columns: ColumnDef<FleetUser>[] = [
         {u.api_only && <span className="shrink-0 rounded border border-border px-1.5 text-xs text-text-3">API</span>}
       </span>
     ),
-    exportValue: (u) => u.name,
   },
   {
     key: 'global_role', label: 'Role', width: '140px',
@@ -57,14 +56,13 @@ export default function UsersPage() {
   const { data: me } = useMe()
   const role = (r: string | null) => (r === 'admin' || r === 'maintainer' ? r : 'observer') as FleetUser['global_role']
   const all: FleetUser[] = (users.data ?? []).map((u) => ({ id: u.id, name: u.name, email: u.api_only ? null : u.email, global_role: role(u.global_role), api_only: u.api_only, sso_enabled: u.sso_enabled }))
-  const { rows, total, matching } = clientList(all, search, (u) => [u.name, u.email])
+  const { rows, total } = clientList(all, search, (u) => [u.name, u.email])
 
   return (
     <ListPage
       title="Users"
       parent={{ label: 'Settings', to: '/settings' }}
       add={{ label: 'Add User', onClick: () => navigate({ to: '/settings/users/new' }) }}
-      exportAs={{ name: 'users.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
       columns={columns}

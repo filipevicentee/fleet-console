@@ -36,8 +36,17 @@ export type HostDetails = Host & {
   last_enrolled_at: string
   refetch_requested: boolean
   mdm?: { enrollment_status: string | null } | null
-  policies?: { id: number; name: string; response: 'pass' | 'fail' | '' }[] | null
+  policies?: { id: number; name: string; response: 'pass' | 'fail' | ''; resolution?: string | null }[] | null
   users?: { username: string; uid: number; type: string; groupname: string }[] | null
+}
+// What Fleet's list of devices says of each, for the exports.
+export type FullHost = HostDetails & {
+  hardware_vendor: string
+  hardware_marketing_name: string // "MacBook Air (13-inch, M2, 2022)"; empty for a PC
+  disk_encryption_enabled?: boolean | null
+  created_at: string
+  policy_updated_at: string
+  software_updated_at: string // the same as created_at until the device has reported its software
 }
 
 export const isWindows = (platform: string) => platform === 'windows'
@@ -45,9 +54,9 @@ export const isMac = (platform: string) => platform === 'darwin'
 export const platformLabel = (platform: string) =>
   ({ darwin: 'macOS', windows: 'Windows', ubuntu: 'Ubuntu', linux: 'Linux', ios: 'iOS', ipados: 'iPadOS', chrome: 'ChromeOS', android: 'Android' })[platform] ?? platform
 
-// The "Used by" email: ours (source "custom") first.
-export const usedBy = (mapping?: DeviceMapping[] | null) =>
-  (mapping ?? []).find((m) => m.source === 'custom')?.email ?? (mapping ?? [])[0]?.email ?? null
+// The "Used by" email: only the one IT set (source "custom"). Fleet also lists emails it found on the
+// device, such as Google accounts in Chrome, which can be anyone's.
+export const usedBy = (mapping?: DeviceMapping[] | null) => (mapping ?? []).find((m) => m.source === 'custom')?.email ?? null
 
 export type ListParams = { page?: number; perPage?: number; q?: string }
 
@@ -66,6 +75,24 @@ export function useHosts({ page = 1, perPage = 20, q }: ListParams, extra: Recor
   })
 }
 
+// Fleet sends this list while it is still reading it. When that fails half-way the answer still counts as good, with
+// only the devices read so far and the reason: never take those for all of them.
+async function everyHost<T>(params: Record<string, true>) {
+  const { hosts, error } = await api<{ hosts: T[] | null; error?: string }>('GET', withQuery('/hosts', { device_mapping: true, ...params }))
+  if (error) throw new Error(`Fleet could not list every device: ${error}`)
+  return hosts ?? []
+}
+
+// Reads a long list from Fleet page by page, until it has them all.
+async function everyPage<T>(read: (page: { page: number; per_page: number }) => Promise<{ items?: T[] | null; count: number }>) {
+  const all: T[] = []
+  for (let page = 0; ; page++) {
+    const { items, count } = await read({ page, per_page: 1000 })
+    all.push(...(items ?? []))
+    if (!items?.length || all.length >= count) return all
+  }
+}
+
 // Every device at once. Fleet's own list takes one value per filter and does not search every name,
 // so the Devices page and the search by device on Alerts filter this one here.
 export const useAllHosts = (enabled = true, refetchInterval?: number) =>
@@ -73,8 +100,11 @@ export const useAllHosts = (enabled = true, refetchInterval?: number) =>
     queryKey: ['hosts', 'all'],
     enabled,
     refetchInterval,
-    queryFn: async () => (await api<{ hosts: Host[] | null }>('GET', withQuery('/hosts', { device_mapping: true }))).hosts ?? [],
+    queryFn: () => everyHost<Host>({}),
   })
+
+// "with": what Fleet only adds to the list when asked.
+export const readFullHosts = (withWhat: { populate_users?: true; populate_policies?: true }) => everyHost<FullHost>(withWhat)
 
 // What a search by device looks at: its name, the computer's own names, the serial number and its user.
 export const hostSearchText = (h: Host) => [h.display_name, h.computer_name, h.hostname, h.hardware_serial, usedBy(h.device_mapping)]
@@ -103,19 +133,33 @@ export type SoftwareTitle = {
   id: number; name: string; display_name?: string; source: string; hosts_count: number; versions_count: number
   versions: { id: number; version: string; vulnerabilities: string[] | null }[] | null
 }
-const readSoftwareTitles = (params: Record<string, string | number | boolean | undefined>) =>
+type SoftwareParams = Record<string, string | number | boolean | undefined>
+const readSoftwareTitles = (params: SoftwareParams) =>
   api<{ software_titles: SoftwareTitle[] | null; count: number }>('GET', withQuery('/software/titles', { ...params, order_key: 'hosts_count', order_direction: 'desc' }))
 
-type SoftwareFilters = { sources: string[]; vulnerable?: boolean }
-// Every title the filters let through. Fleet lists one source at a time and has no "without vulnerabilities".
-export async function allSoftwareTitles({ sources, vulnerable }: SoftwareFilters, query?: string) {
+export type SoftwareFilters = { sources: string[]; vulnerable?: boolean }
+// Fleet lists one source at a time and has no "without vulnerabilities": that is for the caller to leave out.
+async function fromSources<T>({ sources, vulnerable }: SoftwareFilters, read: (params: SoftwareParams) => Promise<T[] | null | undefined>) {
   const wanted = sources.length ? sources : [undefined]
-  const parts = await Promise.all(wanted.map((source) => readSoftwareTitles({ query, source, vulnerable: vulnerable || undefined })))
-  return parts
-    .flatMap((p) => p.software_titles ?? [])
+  return (await Promise.all(wanted.map((source) => read({ source, vulnerable: vulnerable || undefined })))).flatMap((part) => part ?? [])
+}
+
+// Every title the filters let through.
+async function allSoftwareTitles(filters: SoftwareFilters, query?: string) {
+  const { vulnerable } = filters
+  return (await fromSources(filters, async (params) => (await readSoftwareTitles({ ...params, query })).software_titles))
     .filter((t) => vulnerable !== false || !t.versions?.some((v) => v.vulnerabilities?.length))
     .sort((a, b) => b.hosts_count - a.hosts_count || a.name.localeCompare(b.name))
 }
+
+// The same by version, each with its own count of devices.
+export type SoftwareVersion = { id: number; name: string; display_name?: string; version: string; vendor?: string; source: string; hosts_count?: number; vulnerabilities: { cve: string }[] | null }
+export const allSoftwareVersions = async (filters: SoftwareFilters) =>
+  (await fromSources(filters, (params) => everyPage(async (page) => {
+    const { software, count } = await api<{ software?: SoftwareVersion[] | null; count: number }>('GET', withQuery('/software/versions', { ...params, ...page, order_key: 'id', order_direction: 'asc' }))
+    return { items: software, count }
+  })))
+    .filter((v) => filters.vulnerable !== false || !v.vulnerabilities?.length)
 
 // What one question to Fleet can answer is paged there, the rest here.
 async function softwareTitlesPage(filters: SoftwareFilters, page: number, perPage: number, query?: string) {
@@ -156,14 +200,11 @@ export type OsVersionDetails = {
   os_version_id: number; name: string; name_only: string; version: string; platform: string; hosts_count: number
   vulnerabilities: { cve: string; created_at: string }[] | null
 }
-export type OsVersionSummary = Omit<OsVersionDetails, 'vulnerabilities'> & { vulnerabilities_count: number }
+// Only the list tells which version fixes a vulnerability.
+export type OsVersionSummary = Omit<OsVersionDetails, 'vulnerabilities'> & { vulnerabilities: { cve: string; resolved_in_version?: string | null }[] | null; vulnerabilities_count: number }
 // Every operating system version at once: there are few, and Fleet's list has no text search.
-export const useOsVersions = (enabled = true) =>
-  useQuery({
-    enabled,
-    queryKey: ['os_versions', 'all'],
-    queryFn: async () => (await api<{ os_versions: OsVersionSummary[] | null }>('GET', withQuery('/os_versions', { per_page: 1000, order_key: 'hosts_count', order_direction: 'desc' }))).os_versions ?? [],
-  })
+export const readOsVersions = async () => (await api<{ os_versions: OsVersionSummary[] | null }>('GET', withQuery('/os_versions', { per_page: 1000, order_key: 'hosts_count', order_direction: 'desc' }))).os_versions ?? []
+export const useOsVersions = (enabled = true) => useQuery({ enabled, queryKey: ['os_versions', 'all'], queryFn: readOsVersions })
 export const useOsVersion = (id: number) =>
   useQuery({
     queryKey: ['os_versions', id],
@@ -178,20 +219,17 @@ export type VulnerabilityDetails = {
   os_versions: { os_version_id: number; name: string; name_only: string; version: string; platform: string; hosts_count: number; resolved_in_version: string | null }[] | null
 }
 // Null: Fleet knows the CVE but no device has it any more (Fleet answers 204).
-export const useVulnerability = (cve: string) =>
-  useQuery({ queryKey: ['vulnerabilities', 'one', cve], queryFn: async () => (await api<VulnerabilityDetails | undefined>('GET', `/vulnerabilities/${encodeURIComponent(cve)}`)) ?? null })
+export const readVulnerability = async (cve: string) => (await api<VulnerabilityDetails | undefined>('GET', `/vulnerabilities/${encodeURIComponent(cve)}`)) ?? null
+export const useVulnerability = (cve: string) => useQuery({ queryKey: ['vulnerabilities', 'one', cve], queryFn: () => readVulnerability(cve) })
 
 const readVulnerabilities = (page: number, perPage: number, query?: string) =>
   api<{ vulnerabilities: Vulnerability[] | null; count: number }>('GET', withQuery('/vulnerabilities', { page, per_page: perPage, query, order_key: 'hosts_count', order_direction: 'desc' }))
 
-export async function allVulnerabilities() {
-  const all: Vulnerability[] = []
-  for (let page = 0; ; page++) {
-    const { vulnerabilities, count } = await readVulnerabilities(page, 1000)
-    all.push(...(vulnerabilities ?? []))
-    if (!vulnerabilities?.length || all.length >= count) return all
-  }
-}
+export const allVulnerabilities = async () =>
+  (await everyPage(async (page) => {
+    const { vulnerabilities, count } = await api<{ vulnerabilities: Vulnerability[] | null; count: number }>('GET', withQuery('/vulnerabilities', { ...page, order_key: 'cve', order_direction: 'desc' }))
+    return { items: vulnerabilities, count }
+  })).sort((a, b) => b.hosts_count - a.hosts_count)
 
 export function useVulnerabilities({ page = 1, perPage = 20, q }: ListParams, enabled = true) {
   return useQuery({
@@ -315,12 +353,12 @@ export const useApns = () =>
 // --- Our fork's endpoints (/custom/...) -------------------------------------
 
 export type Group = { id: number; name: string; description: string; host_count: number; policy_count: number; has_enroll_secret?: boolean }
-export const useGroups = () =>
-  useQuery({ queryKey: ['groups'], queryFn: async () => (await api<{ groups: Group[] | null }>('GET', '/custom/groups')).groups ?? [] })
+export const readGroups = async () => (await api<{ groups: Group[] | null }>('GET', '/custom/groups')).groups ?? []
+export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: readGroups })
 
 export type GroupAssignments = { host_groups: Record<string, number>; policy_groups: Record<string, number[]> }
-export const useGroupAssignments = () =>
-  useQuery({ queryKey: ['groups', 'assignments'], queryFn: () => api<GroupAssignments>('GET', '/custom/groups/assignments') })
+export const readGroupAssignments = () => api<GroupAssignments>('GET', '/custom/groups/assignments')
+export const useGroupAssignments = () => useQuery({ queryKey: ['groups', 'assignments'], queryFn: readGroupAssignments })
 
 export type GroupEnrollSecret = { id: string; secret: string; created_at: string; group_id: number | null }
 export const useEnrollSecrets = (enabled = true) =>
@@ -345,8 +383,8 @@ export type CatalogApp = {
   link_check_problem: string; link_rechecked_at?: string | null; fleet_updates: boolean; required?: boolean; hidden?: boolean
   versions: { version: string; devices: number; behind: boolean }[] | null; devices_installed: number; devices_behind: number
 }
-export const useApps = (enabled = true) =>
-  useQuery({ queryKey: ['apps'], enabled, queryFn: () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps') })
+export const readApps = () => api<{ apps: CatalogApp[] | null; groups: { id: number; name: string }[] | null; ready: boolean }>('GET', '/custom/apps')
+export const useApps = (enabled = true) => useQuery({ queryKey: ['apps'], enabled, queryFn: readApps })
 
 // What to show as an app's current version.
 // (A Fleet server from before versions has no state: then it is the version IT gave.)
@@ -355,16 +393,16 @@ export const currentVersionText = (a: Pick<CatalogApp, 'current_version' | 'vers
 
 // The devices that have the app, from Fleet's software inventory (about hourly).
 export type AppDevice = { host_id: number; name: string; version: string; behind: boolean; behind_since?: string; installing: boolean }
-export const useAppDevices = (appId: number, enabled = true) =>
-  useQuery({ queryKey: ['apps', appId, 'devices'], enabled, queryFn: async () => (await api<{ devices: AppDevice[] | null }>('GET', `/custom/apps/${appId}/devices`)).devices ?? [] })
+export const readAppDevices = async (appId: number) => (await api<{ devices: AppDevice[] | null }>('GET', `/custom/apps/${appId}/devices`)).devices ?? []
+export const useAppDevices = (appId: number, enabled = true) => useQuery({ queryKey: ['apps', appId, 'devices'], enabled, queryFn: () => readAppDevices(appId) })
 
 // The catalog's apps one device is offered or has.
 export type HostApp = {
   id: number; name: string; current_version: string; version_state: CatalogApp['version_state']; installed_version: string
   installed: boolean; behind: boolean; offered: boolean; fleet_updates: boolean; required?: boolean; installing: boolean
 }
-export const useHostApps = (hostId: number) =>
-  useQuery({ queryKey: ['host', hostId, 'apps'], queryFn: async () => (await api<{ apps: HostApp[] | null }>('GET', `/custom/hosts/${hostId}/apps`)).apps ?? [] })
+export const readHostApps = async (hostId: number) => (await api<{ apps: HostApp[] | null }>('GET', `/custom/hosts/${hostId}/apps`)).apps ?? []
+export const useHostApps = (hostId: number) => useQuery({ queryKey: ['host', hostId, 'apps'], queryFn: () => readHostApps(hostId) })
 
 // Every entry of Fleet's software list, to pick the one an app points to. Read page by page.
 export const useAllSoftwareTitles = (enabled = true) =>
@@ -480,9 +518,8 @@ const canceledHere = new Map<string, string>()
 export const runCanceled = (executionId: string) => canceledHere.set(executionId, new Date().toISOString())
 const withCanceled = (r: ScriptRun) => (!r.finished_at && canceledHere.has(r.execution_id) ? { ...r, finished_at: canceledHere.get(r.execution_id) } : r)
 
-const readScriptRuns = async (beforeId?: number) => ((await api<{ runs: ScriptRun[] | null }>('GET', withQuery('/custom/script_runs', { before_id: beforeId }))).runs ?? []).map(withCanceled)
-export const allScriptRuns = () => readOn(readScriptRuns)
-export const useScriptRuns = () => useQuery({ queryKey: ['script_runs'], queryFn: () => readScriptRuns(), refetchInterval: 60_000 })
+export const useScriptRuns = () =>
+  useQuery({ queryKey: ['script_runs'], queryFn: async () => ((await api<{ runs: ScriptRun[] | null }>('GET', '/custom/script_runs')).runs ?? []).map(withCanceled), refetchInterval: 60_000 })
 
 // --- One item, for the detail pages ------------------------------------------
 
@@ -535,7 +572,7 @@ export const useHostScriptActivities = (hostId: number) =>
       return [...pick(upcoming.activities, true), ...pick(past.activities, false)]
     },
     enabled: hostId > 0,
-    refetchInterval: 60_000,
+    refetchInterval: (q) => (q.state.data?.some((a) => a.waiting) ? 10_000 : 60_000),
   })
 
 // A script run on several devices at once. Fleet keeps the run as one, with a result per device.

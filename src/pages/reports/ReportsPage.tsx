@@ -14,8 +14,8 @@ const platforms = (r: Report) => (r.platform ? r.platform.split(',').map((p) => 
 
 const columns: ColumnDef<Report>[] = [
   { key: 'name', label: 'Name', width: 'minmax(220px, 1.5fr)' },
-  { key: 'description', label: 'Description', width: 'minmax(260px, 2.5fr)', render: (r) => <span className="text-text-3" title={r.description}>{r.description || '-'}</span>, exportValue: (r) => r.description },
-  { key: 'platform', label: 'Platforms', width: 'minmax(130px, 1fr)', render: platforms, exportValue: platforms },
+  { key: 'description', label: 'Description', width: 'minmax(260px, 2.5fr)', render: (r) => <span className="text-text-3" title={r.description}>{r.description || '-'}</span> },
+  { key: 'platform', label: 'Platforms', width: 'minmax(130px, 1fr)', render: platforms },
   { key: 'updated_at', label: 'Last Updated', width: 'minmax(130px, 1fr)', format: 'relative' },
 ]
 
@@ -34,7 +34,7 @@ export default function ReportsPage() {
   const navigate = route.useNavigate()
   const setSearch = (patch: ListSearch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const reports = useReports()
-  const { rows, total, matching } = clientList(reports.data ?? [], search, (r) => [r.name, r.description])
+  const { rows, total } = clientList(reports.data ?? [], search, (r) => [r.name, r.description])
   const open = (r: Report) => navigate({ to: '/reports/$id', params: { id: String(r.id) } })
 
   return (
@@ -42,7 +42,6 @@ export default function ReportsPage() {
       title="Reports"
       description="Ask the devices that are online a question, and get the answers as a list within seconds."
       add={{ label: 'New Report', onClick: () => navigate({ to: '/reports/new' }) }}
-      exportAs={{ name: 'reports.csv', rows: matching }}
       search={search}
       setSearch={setSearch}
       searchHint="Name or description"
