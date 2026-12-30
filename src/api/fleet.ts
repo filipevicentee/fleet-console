@@ -527,8 +527,23 @@ export type ScriptResult = {
   script_contents: string; script_id: number | null; exit_code: number | null; output: string; message: string
   hostname: string; host_timeout: boolean; host_id: number; execution_id: string; runtime: number; created_at: string
 }
+export const readScriptResult = (executionId: string) => api<ScriptResult>('GET', `/scripts/results/${encodeURIComponent(executionId)}`)
 export const useScriptResult = (executionId: string, enabled = true) =>
-  useQuery({ queryKey: ['script_result', executionId], enabled, queryFn: () => api<ScriptResult>('GET', `/scripts/results/${encodeURIComponent(executionId)}`) })
+  useQuery({ queryKey: ['script_result', executionId], enabled, queryFn: () => readScriptResult(executionId) })
+export const hasAnswered = (r?: Pick<ScriptResult, 'exit_code' | 'host_timeout'>) => !!r && (r.exit_code !== null || r.host_timeout)
+// Fleet has no result for a run any more once it is canceled.
+export const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
+// Several runs, each asked about until its device has answered: every 3 seconds, less often the more there are.
+export const useScriptResults = (executionIds: string[]) =>
+  useQueries({
+    queries: executionIds.map((id) => ({
+      queryKey: ['script_result', id],
+      queryFn: () => readScriptResult(id),
+      refetchInterval: (q: { state: { data?: ScriptResult; error: unknown } }) => (hasAnswered(q.state.data) || isGone(q.state.error) ? false : Math.max(3000, executionIds.length * 200)),
+    })),
+  })
+// The scripts built into our server say so in their first lines.
+export const isBuiltInScript = (text: string) => /^# (CUSTOM: |.*requested from Fleet \(Actions)/im.test(text)
 
 // Scripts that ran on a device, were canceled, or still wait for it. Fleet keeps each as an activity. A canceled run
 // has no page to open; who had asked for it is known since our server keeps it (StartedRun).

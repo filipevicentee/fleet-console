@@ -1,15 +1,16 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
-import { Ban } from 'lucide-react'
+import { Ban, Play } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { canEdit, useMe } from '../api/auth'
-import { useAllHosts, useHostScriptActivities, useScriptResult, useScriptRuns, useScripts, type ScriptRun } from '../api/fleet'
+import { hasAnswered, isBuiltInScript, useAllHosts, useHostScriptActivities, useScriptResult, useScriptRuns, useScripts, type ScriptRun } from '../api/fleet'
 import Badge from '../components/Badge'
 import { Button } from '../components/Button'
 import Card from '../components/Card'
 import { CodeBlock, DetailHeader, DetailState, Facts } from '../components/Detail'
 import NotFound from '../components/NotFound'
+import { askRunScript } from '../utils/feedback'
 import { formatDateTime, formatRelative } from '../utils/format'
-import { askCancelRun, canCancelWaiting, resultOf, runStartedBy } from './scriptRuns'
+import { askCancelRun, canCancelWaiting, ONE_TIME, resultOf, runStartedBy } from './scriptRuns'
 
 const route = getRouteApi('/script-runs/$executionId')
 
@@ -40,13 +41,16 @@ export default function ScriptRunPage() {
   }
   if (!r) return <DetailState crumb={crumb} query={result} noun="script run" />
 
-  const title = ours?.script_name || name || activity?.script_name || scripts.data?.find((s) => s.id === r.script_id)?.name || 'Script run'
+  const known = ours?.script_name || (activity?.saved && activity.script_name) || scripts.data?.find((s) => s.id === r.script_id)?.name
+  // Not saved in Fleet (any more) and not one of Fleet's own.
+  const oneTime = r.script_id == null && !!runs.data && !ours && !!r.script_contents && !isBuiltInScript(r.script_contents)
+  const title = known || name || (oneTime ? ONE_TIME : 'Script run')
   const canceled = !!ours?.finished_at && ours.exit_code === null && r.exit_code === null
   const status = resultOf(r, canceled)
   // Fleet's own label already carries the exit code, shown on its own line below.
   const statusLabel = status.label.replace(/ \(exit code .*\)$/, '')
-  const finished = r.exit_code !== null || r.host_timeout
-  const cancelable = canEdit(me) && !finished && !!activity?.waiting && canCancelWaiting(ours, r.script_id != null)
+  const finished = hasAnswered(r)
+  const cancelable = canEdit(me) && !finished && !!activity?.waiting && canCancelWaiting(ours)
 
   return (
     <div className="flex flex-col gap-4 p-6">
@@ -56,7 +60,9 @@ export default function ScriptRunPage() {
         badges={<Badge color={status.color}>{statusLabel}</Badge>}
         subtitle={<>Asked <span title={formatDateTime(r.created_at)}>{formatRelative(r.created_at)}</span></>}
         actions={
-          cancelable && (
+          oneTime && finished && canEdit(me) ? (
+            <Button size="sm" variant="outlined" icon={<Play />} onClick={() => askRunScript({ hostIds: [r.host_id], text: r.script_contents })}>Edit and run again</Button>
+          ) : cancelable && (
             <Button
               size="sm"
               variant="red-outlined"

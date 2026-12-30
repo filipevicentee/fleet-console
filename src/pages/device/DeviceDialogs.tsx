@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Copy, Eye, EyeOff, TriangleAlert } from 'lucide-react'
 import {
-  changePassword, deleteHosts, dismissErase, eraseHost, hostAction, lockHost, passwordStatus, revealPassword, runRecoveryKeyScript, runScript,
+  changePassword, deleteHosts, dismissErase, eraseHost, hostAction, lockHost, passwordStatus, revealPassword, runRecoveryKeyScript,
   setDisplayName, setHostGroup, setUsedBy, withdrawErase, withdrawLock, type PasswordChange,
 } from '../../api/actions'
-import { useGroups, useScripts } from '../../api/fleet'
+import { useGroups } from '../../api/fleet'
 import { Button } from '../../components/Button'
 import Checkbox from '../../components/Checkbox'
 import Dropdown from '../../components/Dropdown'
@@ -29,7 +29,7 @@ export type DialogDevice = {
 }
 
 export type DialogKind =
-  | 'name' | 'used_by' | 'group' | 'script' | 'restart' | 'shutdown' | 'password' | 'lock' | 'erase' | 'delete'
+  | 'name' | 'used_by' | 'group' | 'restart' | 'shutdown' | 'password' | 'lock' | 'erase' | 'delete'
   | 'replace_key' | 'withdraw_lock' | 'withdraw_erase' | 'dismiss_erase'
 
 type Props = { device: DialogDevice; onClose: () => void; onDone: (kind: DialogKind) => void }
@@ -230,8 +230,6 @@ export default function DeviceDialog({ kind, device, onClose, onDone }: Props & 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const groups = useGroups()
-  const scripts = useScripts()
-  const ext = device.platform === 'windows' ? '.ps1' : '.sh'
   const typed = (text ?? '').trim() === device.confirm_name
 
   // Runs the action; on success closes with a short message, else says why in the dialog.
@@ -284,13 +282,6 @@ export default function DeviceDialog({ kind, device, onClose, onDone }: Props & 
             value={choice || (device.group_id ? String(device.group_id) : '-')}
             onChange={(v) => setChoice(String(v))}
           />
-        </Frame>
-      )
-    case 'script':
-      return (
-        <Frame title="Run script" confirm="Run" confirmDisabled={!choice} onConfirm={go(() => runScript(device.id, Number(choice)), 'Script queued: it runs when the device is next online.')} {...frame}>
-          <Dropdown options={(scripts.data ?? []).filter((s) => s.name.endsWith(ext)).map((s) => ({ value: String(s.id), label: s.name }))} value={choice} onChange={(v) => setChoice(String(v))} placeholder="Pick a script" searchable />
-          <ModalDescription>It runs when the device is next online.</ModalDescription>
         </Frame>
       )
     case 'restart':

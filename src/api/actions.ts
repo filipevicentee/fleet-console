@@ -4,7 +4,7 @@ import { eachOf } from '../utils/eachOf'
 import { refetchAsked } from '../utils/refetch'
 import { saveFile } from '../utils/saveFile'
 import { saveZip } from '../utils/zip'
-import { queuedBatchRun, runCanceled, type BatchDevice, type GroupAssignments, type ReportAnswer, type ReportRun, type Script } from './fleet'
+import { isBuiltInScript, queuedBatchRun, readScriptResult, runCanceled, type BatchDevice, type GroupAssignments, type ReportAnswer, type ReportRun, type Script } from './fleet'
 
 // Every change the app makes in Fleet. Each one reads again what it changed.
 
@@ -69,6 +69,25 @@ export async function runScript(hostId: number, scriptId: number) {
   return res.execution_id
 }
 
+// A script that is not saved in Fleet. Fleet takes one device at a time for those, so each has a run of its own.
+// A device it could not be started on has the reason instead; when none could, that is the answer.
+export type StartedOn = { host_id: number; execution_id?: string; error?: string }
+export async function runOneTimeScript(hostIds: number[], text: string): Promise<StartedOn[]> {
+  let failure: unknown
+  const runs = await eachOf(hostIds, async (host_id): Promise<StartedOn> => {
+    try {
+      const { execution_id } = await api<{ execution_id: string }>('POST', '/scripts/run', { host_id, script_contents: text })
+      return { host_id, execution_id }
+    } catch (e) {
+      failure = e
+      return { host_id, error: e instanceof Error ? e.message : 'It could not be started.' }
+    }
+  })
+  if (runs.every((r) => r.error)) throw failure
+  await refresh(['script_runs'], ...hostIds.map((id) => ['host', id, 'script_activities']))
+  return runs
+}
+
 export async function runScriptOnDevices(scriptId: number, hostIds: number[]) {
   const res = await api<{ batch_execution_id: string }>('POST', '/scripts/run/batch', { script_id: scriptId, host_ids: hostIds })
   await refresh(['script_batches'], ['logs'], ...hostIds.map((id) => ['host', id, 'script_activities']))
@@ -99,6 +118,29 @@ export async function cancelRun(hostId: number, executionId: string) {
   await api('DELETE', `/hosts/${hostId}/activities/upcoming/${encodeURIComponent(executionId)}`)
   runCanceled(executionId)
   await refresh(['host', hostId], ['script_runs'], ['script_result', executionId], ['logs'])
+}
+
+// Several, on a device each. One that is through already keeps its answer.
+export async function cancelRuns(runs: { host_id: number; execution_id: string }[]) {
+  try {
+    await eachOf(runs, async ({ host_id, execution_id }) => {
+      try {
+        await api('DELETE', `/hosts/${host_id}/activities/upcoming/${encodeURIComponent(execution_id)}`)
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 404)) throw e
+      }
+    })
+  } finally {
+    await refresh(['script_runs'], ['logs'], ...runs.flatMap((r) => [['host', r.host_id], ['script_result', r.execution_id]]))
+  }
+}
+
+// For a run our server's own list does not have (yet): it may be a lock or an erase another admin has just asked for,
+// and those are withdrawn next to the device's name. The script's text tells, unless it is a saved one.
+export async function cancelUnknownRun(hostId: number, executionId: string) {
+  const run = await readScriptResult(executionId)
+  if (run.script_id == null && isBuiltInScript(run.script_contents)) throw new Error("This looks like one of Fleet's own scripts, such as a lock, so it was not canceled. Reload the page to see which it is.")
+  await cancelRun(hostId, executionId)
 }
 
 export type PasswordChange = {

@@ -27,7 +27,7 @@ import RecoveryKeyCard from './RecoveryKeyCard'
 import AgentProtectionCard from './AgentProtectionCard'
 import { installApp } from '../../api/actions'
 import { refresh } from '../../api/queryClient'
-import { confirmAction } from '../../utils/feedback'
+import { askRunScript, confirmAction } from '../../utils/feedback'
 
 const route = getRouteApi('/devices/$id/')
 
@@ -222,7 +222,7 @@ function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string
   const ours = useScriptRuns()
   const [page, setPage] = useState(1)
   const [per, setPer] = useState<number>(PAGE_SIZES[0])
-  const all = deviceRuns(activities.data ?? [], ours.data ?? [], hostId)
+  const all = deviceRuns(activities.data ?? [], ours.data ?? [], hostId, ours.dataUpdatedAt)
   // A script that is through may have changed what the page shows: the server asks the device to report again.
   const waiting = activities.data?.filter((a) => a.waiting).length
   const before = useRef(waiting)
@@ -243,7 +243,7 @@ function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string
         canOpen={(r) => !r.canceled}
         rowActions={(r) => [
           { label: 'Open', icon: ExternalLink, disabled: r.canceled, onSelect: () => open(r) },
-          ...(editable && r.waiting && canCancelWaiting(r.ours, r.saved)
+          ...(editable && r.waiting && canCancelWaiting(r.ours)
             ? [{ label: 'Cancel run', icon: Ban, destructive: true, onSelect: () => askCancelRun({ hostId, hostName, executionId: r.execution_id, name: r.script_name, ours: r.ours }) }]
             : []),
         ]}
@@ -317,7 +317,7 @@ export default function DevicePage() {
   const open = (kind: DialogKind) => () => setDialog(kind)
   const actions: MenuItem[] = [
     { label: 'Change group', icon: Network, onSelect: open('group') },
-    { label: 'Run script', icon: FileCode, onSelect: open('script') },
+    { label: 'Run script', icon: FileCode, onSelect: () => askRunScript({ hostIds: [id] }) },
     { label: 'Restart', icon: RotateCcw, onSelect: open('restart') },
     { label: 'Shut down', icon: Power, onSelect: open('shutdown') },
     ...(windows

@@ -61,11 +61,12 @@ export const changeGroup = (hostIds: number[] | null) => {
 export const subscribeMoving = subscribe(movingListeners)
 export const currentMoving = () => moving
 
-// The "Run script" window, for one device or several.
-let scripting: number[] | null = null
+// The "Run script" window, for one device or several. With a text it opens on a one-time script.
+type Scripting = { hostIds: number[]; text?: string }
+let scripting: Scripting | null = null
 const scriptingListeners = new Set<() => void>()
-export const askRunScript = (hostIds: number[] | null) => {
-  scripting = hostIds
+export const askRunScript = (next: Scripting | null) => {
+  scripting = next
   scriptingListeners.forEach((l) => l())
 }
 export const subscribeScripting = subscribe(scriptingListeners)

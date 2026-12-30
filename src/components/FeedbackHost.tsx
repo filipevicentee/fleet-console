@@ -52,7 +52,7 @@ export function FeedbackHost() {
       )}
       </ModalPresence>
       <ModalPresence>{moving && <GroupPickerDialog hostIds={moving} onClose={() => changeGroup(null)} />}</ModalPresence>
-      <ModalPresence>{scripting && <RunScriptDialog hostIds={scripting} onClose={() => askRunScript(null)} />}</ModalPresence>
+      <ModalPresence>{scripting && <RunScriptDialog key={scripting.hostIds.join()} {...scripting} onClose={() => askRunScript(null)} />}</ModalPresence>
       <ModalPresence>
       {secret && (
       <Modal open onClose={() => showSecret(null)}>

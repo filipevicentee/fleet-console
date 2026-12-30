@@ -27,7 +27,8 @@ const quoted = (v: unknown, none: string) => (text(v) ? `"${text(v)}"` : none)
 const named = (before: string, key: string, none: string) => (d: Details) => `${before} ${quoted(d[key], none)}`
 const said = (s: string) => () => s
 const app = (before: string, after = '') => (d: Details) => `${before} ${quoted(d.app_name, 'an app')}${d.platform ? ` (${platformLabel(text(d.platform))})` : ''}${after}`
-const script = (d: Details) => quoted(d.script_name, 'a script')
+// Our server names its own scripts here too: a run without a name was of one that is not saved.
+const script = (d: Details) => quoted(d.script_name, 'a one-time script')
 const ON_FAILURE: Record<string, string> = { check: 'check only', notify: 'notify', script: 'run a script' }
 
 const KINDS: Record<string, [Area, (d: Details) => string]> = {
@@ -50,7 +51,7 @@ const KINDS: Record<string, [Area, (d: Details) => string]> = {
   resumed_agent_protection: ['devices', said('Turned agent protection back on for the device')],
 
   ran_script: ['scripts', (d) => `Ran ${script(d)}${d.policy_name ? ` for the policy "${text(d.policy_name)}"` : ''}`],
-  canceled_run_script: ['scripts', (d) => `Canceled ${quoted(d.script_name, 'a built-in script')} before it ran`],
+  canceled_run_script: ['scripts', (d) => `Canceled ${quoted(d.script_name, d.started ? 'a one-time script' : 'a built-in script')} before it ran`],
   requested_script_run: ['scripts', (d) => `Asked the device to run ${script(d)}${d.policy_name ? ` for the policy "${text(d.policy_name)}"` : ''}`], // made by the console (withAskedRuns)
   ran_script_batch: ['scripts', (d) => `Ran ${script(d)} on ${Number(d.host_count) === 1 ? '1 device' : `${text(d.host_count)} devices`}`],
   scheduled_script_batch: ['scripts', (d) => `Planned ${script(d)} for ${Number(d.host_count) === 1 ? '1 device' : `${text(d.host_count)} devices`}`],

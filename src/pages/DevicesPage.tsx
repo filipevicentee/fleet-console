@@ -98,7 +98,7 @@ export default function DevicesPage() {
         ...(editable
           ? [
               { label: 'Change group', icon: Network, onSelect: () => changeGroup(sel.map((d) => d.id)) },
-              { label: 'Run script', icon: FileTerminal, onSelect: () => askRunScript(sel.map((d) => d.id)) },
+              { label: 'Run script', icon: FileTerminal, onSelect: () => askRunScript({ hostIds: sel.map((d) => d.id) }) },
             ]
           : []),
         { label: 'Refetch', icon: RefreshCw, onSelect: () => refetchDevices(sel.map((d) => d.id)) },

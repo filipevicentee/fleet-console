@@ -1,5 +1,5 @@
 import type { BadgeColor } from '../components/Badge'
-import { cancelRun } from '../api/actions'
+import { cancelRun, cancelUnknownRun } from '../api/actions'
 import type { HostScriptActivity, ScriptResult, ScriptRun } from '../api/fleet'
 import { confirmAction } from '../utils/feedback'
 
@@ -29,8 +29,10 @@ export const forkRunResult = (r: ScriptRun): RunResult =>
 
 export type DeviceRun = HostScriptActivity & { ours?: ScriptRun; started_by: string }
 
-// The runs of one device, Fleet's own record joined with our fork's.
-export function deviceRuns(activities: HostScriptActivity[], runs: ScriptRun[], hostId: number): DeviceRun[] {
+export const ONE_TIME = 'One-time script'
+
+// The runs of one device, Fleet's own record joined with our fork's. runsReadAt: how old the latter is.
+export function deviceRuns(activities: HostScriptActivity[], runs: ScriptRun[], hostId: number, runsReadAt: number): DeviceRun[] {
   const time = (s?: string) => (s ? Date.parse(s) : Date.now())
   const listed = new Set(activities.map((a) => a.execution_id))
   // Ours that ended without an answer and that Fleet no longer lists by their id: canceled, or just about to be noted so.
@@ -51,8 +53,9 @@ export function deviceRuns(activities: HostScriptActivity[], runs: ScriptRun[], 
     return {
       ...a,
       ours,
-      // A built-in script waiting for the device has no name in Fleet's own list.
-      script_name: ours?.script_name || (a.saved ? a.script_name : 'Built-in script'),
+      // Without a name, and not ours either: one that is not saved. Unless our list is older than the run, or does
+      // not go back far enough to tell (canceled long ago).
+      script_name: ours?.script_name || (a.saved || (a.waiting ? time(a.created_at) >= runsReadAt : a.canceled && !a.started) ? a.script_name : ONE_TIME),
       started_by: ours ? runStartedBy(ours) : by,
     }
   })
@@ -90,11 +93,10 @@ export const STARTED_BY_FILTERS = [
 // A lock and an erase are withdrawn next to the device's name instead: that knows whether the device has it already.
 const OWN_WITHDRAW = ['builtin:lock-device', 'builtin:lock-restore', 'builtin:erase-device']
 export const canCancel = (r: ScriptRun) => !r.finished_at && r.host_exists && !OWN_WITHDRAW.includes(r.script)
-// For a run from Fleet's own lists. One our list does not have (yet) may be a lock another admin has just
-// asked for, so it can only be canceled when it is surely something else: a saved script.
-export const canCancelWaiting = (ours: ScriptRun | undefined, saved: boolean) => (ours ? canCancel(ours) : saved)
+// For a run from Fleet's own lists. One our list does not have (yet) is looked at before it is canceled.
+export const canCancelWaiting = (ours: ScriptRun | undefined) => !ours || canCancel(ours)
 
-// ours: our fork's own record of the run; a saved script someone ran on one device has none.
+// ours: our fork's own record of the run; a saved or one-time script someone ran on one device has none.
 export function askCancelRun({ hostId, hostName, executionId, name, ours, onDone }: {
   hostId: number; hostName: string; executionId: string; name: string; ours?: ScriptRun; onDone?: () => void
 }) {
@@ -108,7 +110,7 @@ export function askCancelRun({ hostId, hostName, executionId, name, ours, onDone
     confirmLabel: 'Cancel run',
     keepLabel: 'Keep it',
     run: async () => {
-      await cancelRun(hostId, executionId)
+      await (ours ? cancelRun : cancelUnknownRun)(hostId, executionId)
       onDone?.()
     },
     done: 'Run canceled.',

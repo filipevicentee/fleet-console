@@ -5,6 +5,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { routeTree } from './routeTree.gen'
 import { handleUnauthorized, onSessionChangedElsewhere } from './api/client'
 import { queryClient } from './api/queryClient'
+import { askRunScript } from './utils/feedback'
 import './index.css'
 
 const router = createRouter({ routeTree })
@@ -12,6 +13,7 @@ const router = createRouter({ routeTree })
 // A token Fleet no longer accepts (expired, signed out elsewhere) sends the user to sign in again.
 handleUnauthorized((why) => {
   queryClient.clear()
+  askRunScript(null) // an open one still holds the script's text
   // A page asks Fleet several things at once: the first refusal already went to the sign-in page.
   if (router.state.location.pathname === '/login') return
   const here = router.state.location.href
