@@ -109,6 +109,38 @@ export const readFullHosts = (withWhat: { populate_users?: true; populate_polici
 // What a search by device looks at: its name, the computer's own names, the serial number and its user.
 export const hostSearchText = (h: Host) => [h.display_name, h.computer_name, h.hostname, h.hardware_serial, usedBy(h.device_mapping)]
 
+// The devices being set up and not given to anybody yet, each with its checklist (our fork's).
+export type ChecklistItem = {
+  key: 'mdm' | 'apps' | 'policies' | 'used_by'
+  name: string
+  state: 'done' | 'open' | 'unknown' // unknown: the device has not told Fleet yet
+  detail?: string
+}
+export type Onboarding = {
+  host_id: number
+  added_at: string
+  due_on: string // "2027-01-31" or ""
+  checklist: ChecklistItem[]
+  // Windows: the accounts that can be asked for a new password, and the one that is most likely the person's.
+  accounts?: string[]
+  account?: string
+}
+
+// null: a server from before onboarding, on which every device is in use.
+export const useOnboarding = () =>
+  useQuery({
+    queryKey: ['hosts', 'onboarding'],
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      try {
+        return (await api<{ devices: Onboarding[] }>('GET', '/custom/onboarding')).devices
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null
+        throw e
+      }
+    },
+  })
+
 export const useHost = (id: number) =>
   useQuery({
     queryKey: ['host', id],
@@ -239,9 +271,6 @@ export function useVulnerabilities({ page = 1, perPage = 20, q }: ListParams, en
     placeholderData: keepPreviousData,
   })
 }
-
-export type HostSummary = { totals_hosts_count: number; online_count: number; offline_count: number; new_count: number; mia_count: number }
-export const useHostSummary = () => useQuery({ queryKey: ['host_summary'], queryFn: () => api<HostSummary>('GET', '/host_summary') })
 
 export type Policy = { id: number; name: string; platform: string; passing_host_count: number; failing_host_count: number; host_count_updated_at: string | null }
 export const usePolicies = () =>

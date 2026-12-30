@@ -30,6 +30,7 @@ export const TYPE_LABELS = {
   agent_not_back: 'Agent not put back',
   agent_back: 'Agent is back',
   device_silent: 'Device silent',
+  hand_over_due: 'Hand-over due',
 } as const
 
 export type NotificationType = keyof typeof TYPE_LABELS
@@ -86,6 +87,7 @@ const SEVERITY: Partial<Record<NotificationType, Severity>> = {
   agent_removed: 'critical',
   agent_not_back: 'critical',
   device_silent: 'warning',
+  hand_over_due: 'warning',
   app_requested: 'request',
 }
 
@@ -142,6 +144,7 @@ export function sentence(n: Notification): string {
     case 'agent_not_back': return `The agent on ${d} did not come back after its installer was sent`
     case 'agent_back': return `The agent on ${d} reports again`
     case 'device_silent': return `Nothing heard from ${d} for two weeks`
+    case 'hand_over_due': return `${d} is due to be handed over and is not ready`
   }
   // A kind a newer server knows and this page does not yet.
   return `${TYPE_LABELS[n.type] ?? n.type}: ${d}`

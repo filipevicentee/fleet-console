@@ -13,6 +13,7 @@ export function clientList<T>(all: T[], search: ListSearch, text: Text<T>, match
   const matching = all.filter((row) => matchesFilters(row, filters, matchers))
   const found = searched(matching, q, text)
   const per = search.perPage ?? PAGE_SIZES[0]
-  const start = ((search.page ?? 1) - 1) * per
+  // The last page there is, when the rows of the one in the address are gone.
+  const start = (Math.min(search.page ?? 1, Math.max(1, Math.ceil(found.length / per))) - 1) * per
   return { rows: found.slice(start, start + per), total: found.length, matching }
 }

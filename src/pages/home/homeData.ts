@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
-import { api, withQuery } from '../../api/client'
-import { useApnsDaysLeft, useAutomation, useConfig, useHostSummary, useNotifications, usePolicies, type Host } from '../../api/fleet'
-
-const DAY = 24 * 60 * 60_000
+import { useApnsDaysLeft, useAutomation, useConfig, useNotifications, usePolicies } from '../../api/fleet'
+import { useDeviceList } from '../../lists/devices'
+import { matchesTime } from '../../utils/filters'
 
 export type Banner = { id: string; text: string; link?: { label: string; to: string; search?: Record<string, unknown> } }
 
@@ -30,14 +28,20 @@ export function useBanners(): Banner[] {
   return banners
 }
 
+// The devices in use, which is what the Devices page opens with.
+function useInUse() {
+  const { all, loading, error } = useDeviceList()
+  return { data: loading || error ? undefined : all.filter((d) => !d.onboarding), isPending: loading, error }
+}
+
 export function useStats() {
-  const summary = useHostSummary()
+  const inUse = useInUse().data
   const attention = useNotifications('attention')
   const policies = usePolicies()
   const open = attention.data?.notifications ?? []
   return {
-    total: summary.data?.totals_hosts_count,
-    online: summary.data?.online_count,
+    total: inUse?.length,
+    online: inUse?.filter((d) => d.status === 'online').length,
     attention: attention.data ? open.filter((n) => n.type !== 'app_requested').length : undefined,
     requests: attention.data ? open.filter((n) => n.type === 'app_requested').length : undefined,
     failingPolicies: policies.data?.filter((p) => p.failing_host_count > 0).length,
@@ -45,11 +49,8 @@ export function useStats() {
 }
 
 // Devices last seen more than 7 days ago, longest gone first.
-export const useNotSeen = () =>
-  useQuery({
-    queryKey: ['hosts', 'not_seen'],
-    queryFn: async () => {
-      const res = await api<{ hosts: Host[] | null }>('GET', withQuery('/hosts', { status: 'offline', order_key: 'seen_time', order_direction: 'asc', per_page: 50, device_mapping: true }))
-      return (res.hosts ?? []).filter((h) => Date.now() - new Date(h.seen_time).getTime() > 7 * DAY)
-    },
-  })
+export function useNotSeen() {
+  const { data, ...rest } = useInUse()
+  const gone = data?.filter((d) => matchesTime(d.seen_time, 'over_7d')).sort((a, b) => Date.parse(a.seen_time) - Date.parse(b.seen_time))
+  return { data: gone, ...rest }
+}

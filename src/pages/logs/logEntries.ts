@@ -1,4 +1,5 @@
 import { platformLabel, type LogEntry } from '../../api/fleet'
+import { handOverDay } from '../../utils/onboarding'
 import { TYPE_LABELS } from '../alerts/notificationTypes'
 
 // Fleet's activity feed in plain words. Our fork writes its own actions to the same feed (custom_logs.go on the server).
@@ -47,6 +48,10 @@ const KINDS: Record<string, [Area, (d: Details) => string]> = {
   removed_device_user: ['devices', said('Removed the "Used by" email')],
   requested_device_restart: ['devices', said('Asked the device to restart')],
   requested_device_shutdown: ['devices', said('Asked the device to shut down')],
+  handed_over_device: ['devices', (d) => `Handed the device over${list(d.open).length ? `. Still open: ${list(d.open).join(', ')}` : d.items ? ', with everything done' : ''}${text(d.new_password) ? `. New password asked for at the next sign-in of ${quoted(d.new_password, '')}` : ''}`],
+  took_back_device_hand_over: ['devices', said('Undid the hand-over of the device')],
+  set_device_hand_over_date: ['devices', (d) => (text(d.date) ? `Set the hand-over date to ${handOverDay({ due_on: text(d.date) })}` : 'Removed the hand-over date')],
+  requested_account_name_change: ['devices', (d) => `Asked for the account ${quoted(d.account, '')} to be ${text(d.new_account) ? `called ${quoted(d.new_account, '')} and ` : ''}shown as ${quoted(d.shown_as, '')}`],
   paused_agent_protection: ['devices', said('Paused agent protection on the device')],
   resumed_agent_protection: ['devices', said('Turned agent protection back on for the device')],
 

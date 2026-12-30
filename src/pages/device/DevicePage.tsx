@@ -4,7 +4,7 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { Ban, ChevronDown, Download, Eraser, ExternalLink, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
-  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostApps, useHostScriptActivities, useHostSoftware, useHostUsedBy, currentVersionText,
+  isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostApps, useHostScriptActivities, useHostSoftware, useHostUsedBy, currentVersionText, useOnboarding,
   useLockStatus, useScriptResult, useScriptRuns, type HostApp, type HostDetails, type HostScriptActivity, type HostSoftware, type HostStatus,
 } from '../../api/fleet'
 import ActionMenu, { type MenuItem } from '../../components/ActionMenu'
@@ -23,6 +23,7 @@ import PageLoading from '../../components/PageLoading'
 import RefetchButton from './RefetchButton'
 import { askCancelRun, canCancelWaiting, deviceRuns, resultOf, type DeviceRun } from '../scriptRuns'
 import DeviceDialog, { type DialogKind } from './DeviceDialogs'
+import OnboardingCard from './OnboardingCard'
 import RecoveryKeyCard from './RecoveryKeyCard'
 import AgentProtectionCard from './AgentProtectionCard'
 import { installApp } from '../../api/actions'
@@ -227,7 +228,7 @@ function Runs({ hostId, hostName, editable }: { hostId: number; hostName: string
   const waiting = activities.data?.filter((a) => a.waiting).length
   const before = useRef(waiting)
   useEffect(() => {
-    if (waiting !== undefined && waiting < (before.current ?? 0)) void refresh(['host', hostId])
+    if (waiting !== undefined && waiting < (before.current ?? 0)) void refresh(['host', hostId], ['hosts', 'onboarding'])
     before.current = waiting
   }, [waiting, hostId])
   const rows = all.slice((page - 1) * per, page * per)
@@ -300,6 +301,7 @@ export default function DevicePage() {
   const usedBy = useHostUsedBy(id)
   const groups = useGroups()
   const assignments = useGroupAssignments()
+  const onboarding = useOnboarding().data?.find((d) => d.host_id === id)
   const [dialog, setDialog] = useState<DialogKind | null>(null)
 
   if (host.isPending) return <PageLoading />
@@ -349,7 +351,7 @@ export default function DevicePage() {
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      <BackCrumb parent={{ label: 'Devices', to: '/devices' }} title={device.display_name} />
+      <BackCrumb parent={{ label: 'Devices', to: '/devices', search: onboarding && { tab: 'onboarding' } }} title={device.display_name} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -360,6 +362,7 @@ export default function DevicePage() {
               </button>
             )}
             <Badge color={status.color}>{status.label}</Badge>
+            {onboarding && <Badge color="blue">Onboarding</Badge>}
             {marker &&
               (marker.action && isAdmin(me) ? (
                 <button type="button" title={marker.action === 'dismiss_erase' ? 'Click to dismiss' : 'Click to withdraw'} onClick={open(marker.action)} className="cursor-pointer">
@@ -403,6 +406,7 @@ export default function DevicePage() {
       ) : (
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
+          {onboarding && <OnboardingCard device={device} onboarding={onboarding} group={groupName ?? 'No group'} windows={windows} editable={editable} onUsedBy={open('used_by')} />}
           <Policies host={device} />
           <Details host={device} />
           <Apps hostId={id} hostName={device.display_name || device.hostname} editable={editable} />

@@ -17,6 +17,7 @@ type Props<T extends Row> = {
   parent?: { label: string; to: ParentPath } // shows "Parent › Title" above the title
   description?: string
   toolbar?: ReactNode // tabs, between the title and the table
+  tab?: string // the one shown: what is ticked on one tab is not on the next
   filterFields?: FilterField[] // what the list can be filtered by; none = no filter button
   defaultFilters?: Filters // set until the user changes them
   searchHint?: string // what the search looks at, shown in the empty box
@@ -44,7 +45,7 @@ type Props<T extends Row> = {
 }
 
 // A list page as in the Figma frames: title, filter/search/export controls, the table and pagination.
-export default function ListPage<T extends Row>({ title, parent, description, toolbar, filterFields, defaultFilters, searchHint, selectable = true, add, link, exportAs, search, setSearch, columns, rows, total, noun, emptyHint, error, loading, ...list }: Props<T>) {
+export default function ListPage<T extends Row>({ title, parent, description, toolbar, tab, filterFields, defaultFilters, searchHint, selectable = true, add, link, exportAs, search, setSearch, columns, rows, total, noun, emptyHint, error, loading, ...list }: Props<T>) {
   const { page = 1, perPage = PAGE_SIZES[0], q = '' } = search
   const filtered = !!filterFields?.some((f) => search.filters?.[f.id]?.length)
   const nothingMatches = [q && `Nothing matches "${q}"`, filtered && (q ? 'with these filters' : 'Nothing matches these filters')].filter(Boolean).join(' ')
@@ -105,6 +106,7 @@ export default function ListPage<T extends Row>({ title, parent, description, to
       {toolbar}
 
       <DataList
+        key={tab}
         {...list}
         loading={loading}
         rows={error ? [] : rows}

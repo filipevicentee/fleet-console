@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from 'react'
-import { Check, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { Plus, SlidersHorizontal, X } from 'lucide-react'
 import type { FilterField, Filters } from '../utils/filters'
 import { Button } from './Button'
 import Modal, { ModalPresence, ModalTitle } from './Modal'
+import Pill from './Pill'
 
 type Props = { fields: FilterField[]; filters: Filters; onChange: (next: Filters) => void }
 
@@ -160,22 +161,5 @@ function Field({ field, autoFocus, picked, onPick, typed, onType, onAdd }: Field
         </div>
       )}
     </div>
-  )
-}
-
-// Picking a value makes room for the check inside the pill, so that nothing around it moves. `quiet`: picked,
-// but not a filter ("Any").
-function Pill({ label, on, quiet, onClick }: { label: string; on: boolean; quiet?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`relative h-8 max-w-full cursor-pointer truncate rounded-full border text-sm transition-colors ${on ? `border-accent pr-4 pl-6 text-accent ${quiet ? '' : 'bg-active'}` : 'border-border px-5 text-text-2 hover:bg-hover hover:text-text-1'}`}
-      title={label}
-    >
-      {on && <Check className="absolute top-1/2 left-2 size-3 -translate-y-1/2" strokeWidth={2.5} />}
-      {label}
-    </button>
   )
 }

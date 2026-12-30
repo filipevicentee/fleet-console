@@ -27,7 +27,7 @@ export default function RefetchButton({ host }: { host: HostDetails }) {
 
   // Done: what hangs off the details (software, users, policies) is read again too.
   useEffect(() => {
-    if (was.current && !fetching && !host.refetch_requested) void refresh(['host', host.id])
+    if (was.current && !fetching && !host.refetch_requested) void refresh(['host', host.id], ['hosts', 'onboarding'])
     was.current = fetching
   }, [fetching, host.id, host.refetch_requested])
 

@@ -1,7 +1,8 @@
 // Results of actions started from menus and dialogs, shown for a few seconds at the bottom right,
 // and the "are you sure?" step before one. Both live in Root, so any page can use them.
 
-type Toast = { id: number; text: string; error: boolean }
+type ToastAction = { label: string; run: () => void }
+type Toast = { id: number; text: string; error: boolean; action?: ToastAction }
 export type { Toast }
 let toasts: Toast[] = []
 let nextId = 1
@@ -11,10 +12,11 @@ export const setToasts = (next: Toast[]) => {
   toastListeners.forEach((l) => l())
 }
 
-export function toast(text: string, error = false) {
+// With an action ("Undo") it stays long enough to be used.
+export function toast(text: string, error = false, action?: ToastAction) {
   const id = nextId++
-  setToasts([...toasts, { id, text, error }])
-  setTimeout(() => setToasts(toasts.filter((t) => t.id !== id)), error ? 8000 : 4000)
+  setToasts([...toasts, { id, text, error, action }])
+  setTimeout(() => setToasts(toasts.filter((t) => t.id !== id)), action ? 12_000 : error ? 8000 : 4000)
 }
 
 export const toastError = (err: unknown) => toast(err instanceof Error ? err.message : 'Something went wrong.', true)
@@ -71,6 +73,18 @@ export const askRunScript = (next: Scripting | null) => {
 }
 export const subscribeScripting = subscribe(scriptingListeners)
 export const currentScripting = () => scripting
+
+// For devices in onboarding: handing over one or several, the day that is to happen, and the names of an account.
+export type HandOverDevice = { id: number; display_name: string; platform: string; status: string }
+type OnboardingWindow = { kind: 'hand_over'; devices: HandOverDevice[] } | { kind: 'date'; hostIds: number[] } | { kind: 'name'; hostId: number }
+let onboarding: OnboardingWindow | null = null
+const onboardingListeners = new Set<() => void>()
+export const showOnboardingWindow = (next: OnboardingWindow | null) => {
+  onboarding = next
+  onboardingListeners.forEach((l) => l())
+}
+export const subscribeOnboarding = subscribe(onboardingListeners)
+export const currentOnboarding = () => onboarding
 
 // Something Fleet shows only once (an API-only user's key): stays until closed, with a copy button.
 type Secret = { title: string; text: string; note: string }

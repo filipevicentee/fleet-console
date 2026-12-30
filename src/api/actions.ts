@@ -20,6 +20,8 @@ const form = (parts: [string, string | Blob, string?][]) => {
 
 // --- Devices ----------------------------------------------------------------
 
+const ONBOARDING = ['hosts', 'onboarding'] // read by useOnboarding
+
 export async function setDisplayName(hostId: number, name: string) {
   await api('PUT', `/custom/hosts/${hostId}/name`, { name })
   await refresh(['host', hostId], ['hosts'])
@@ -34,7 +36,7 @@ export async function setUsedBy(hostId: number, email: string) {
 
 export async function setHostGroup(hostId: number, groupId: number | null) {
   await api('PUT', `/custom/hosts/${hostId}/group`, { group_id: groupId })
-  await refresh(['groups'], ['host', hostId])
+  await refresh(['groups'], ['host', hostId], ONBOARDING)
 }
 
 // Several devices at once: into a group in one call; out of their groups one by one.
@@ -52,10 +54,50 @@ export async function refetchHosts(hostIds: number[]) {
   await refresh(...hostIds.map((id) => ['host', id]))
 }
 
+// --- Onboarding
+
+// Both answer with the devices they were done for.
+// newPassword: the account on each device that Windows is to ask for a new password at the next sign-in. Nothing about it
+// stands in the way of the hand-over; the answer says on which devices it could not be done.
+export type HandedOver = { host_ids: number[]; not_asked?: { host_id: number; reason: string }[]; still_asking?: number[] }
+export async function handOver(hostIds: number[], newPassword: { host_id: number; username: string }[] = []) {
+  const done = await api<HandedOver>('POST', '/custom/onboarding/hand_over', { host_ids: hostIds, new_password: newPassword })
+  await refresh(ONBOARDING, ['notifications'])
+  return done
+}
+
+export async function undoHandOver(hostIds: number[]) {
+  const done = await api<HandedOver>('POST', '/custom/onboarding/undo_hand_over', { host_ids: hostIds })
+  await refresh(ONBOARDING)
+  return done
+}
+
+export async function setHandOverDate(hostIds: number[], day: string) {
+  try {
+    for (const id of hostIds) {
+      try {
+        await api('PUT', `/custom/onboarding/hosts/${id}`, { due_on: day })
+      } catch (e) {
+        // Handed over or deleted meanwhile, one of several has no date to set any more.
+        if (hostIds.length === 1 || !(e instanceof ApiError && [404, 409].includes(e.status))) throw e
+      }
+    }
+  } finally {
+    await refresh(ONBOARDING, ['notifications'])
+  }
+}
+
+// The username and full name of a Windows account. Answers with the script run that changes them.
+export async function changeAccountName(hostId: number, v: { username: string; new_username: string; name: string }) {
+  const { execution_id } = await api<{ execution_id: string }>('POST', `/custom/hosts/${hostId}/account_name`, v)
+  await refresh(['host', hostId, 'script_activities'], ['script_runs'])
+  return execution_id
+}
+
 export async function deleteHosts(hostIds: number[]) {
   if (hostIds.length === 1) await api('DELETE', `/hosts/${hostIds[0]}`)
   else await api('POST', '/hosts/delete', { ids: hostIds })
-  await refresh(['hosts'], ['host_summary'], ['groups'])
+  await refresh(['hosts'], ['groups'])
 }
 
 export async function hostAction(hostId: number, action: 'restart' | 'shutdown') {

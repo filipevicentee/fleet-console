@@ -2,6 +2,7 @@ import { readFullHosts, readGroupAssignments, readGroups, type FullHost } from '
 import { asDevices, type Device } from '../lists/devices'
 import { adminsUnknown, isAdminGroup, localAccounts } from '../utils/accounts'
 import { csv, csvTime, type CsvColumn } from '../utils/csv'
+import { progress } from '../utils/onboarding'
 
 // What each Export button saves is made here, one file per list: not the columns on screen, but what the list is
 // good for in a spreadsheet. The filters decide which rows; what is searched for does not. What the page does not
@@ -54,6 +55,13 @@ const columns: CsvColumn<FullDevice>[] = [
 ]
 
 export async function devicesCsv(wanted: Device[]) {
-  const ids = new Set(wanted.map((d) => d.id))
-  return csv(columns, (await readDevices({ populate_users: true, populate_policies: true })).filter((d) => ids.has(d.id)))
+  const byId = new Map(wanted.map((d) => [d.id, d]))
+  const onboarding = (d: FullDevice) => byId.get(d.id)?.onboarding
+  const all = (await readDevices({ populate_users: true, populate_policies: true })).filter((d) => byId.has(d.id))
+  if (!wanted.some((d) => d.onboarding)) return csv(columns, all)
+  return csv([
+    ...columns,
+    ['Hand-over date', (d) => onboarding(d)?.due_on],
+    ['Still open', (d) => { const o = onboarding(d); return o && progress(o).open.join('; ') }],
+  ], all)
 }

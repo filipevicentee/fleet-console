@@ -12,7 +12,7 @@ export default function Card({ title, link, controls, className = '', children }
 }) {
   return (
     <section className={`flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-bg p-5 ${className}`}>
-      <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
         <h2 className="text-base text-text-1">{title}</h2>
         {controls}
         {link && (

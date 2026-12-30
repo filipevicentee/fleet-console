@@ -1,12 +1,15 @@
 import { useState, useSyncExternalStore } from 'react'
 import { CircleAlert, CircleCheck, Copy, X } from 'lucide-react'
 import { Button } from './Button'
+import ChangeNameDialog from './ChangeNameDialog'
 import GroupPickerDialog from './GroupPickerDialog'
+import HandOverDateDialog from './HandOverDateDialog'
+import HandOverDialog from './HandOverDialog'
 import RunScriptDialog from './RunScriptDialog'
 import Modal, { ConfirmDialog, ModalActions, ModalDescription, ModalPresence, ModalTitle } from './Modal'
 import {
-  askRunScript, changeGroup, currentConfirm, currentMoving, currentScripting, currentSecret, currentToasts, runAction, setPending, setToasts, showSecret,
-  subscribeConfirm, subscribeMoving, subscribeScripting, subscribeSecret, subscribeToasts, toast,
+  askRunScript, changeGroup, currentConfirm, currentMoving, currentOnboarding, currentScripting, currentSecret, currentToasts, runAction, setPending, setToasts, showOnboardingWindow, showSecret,
+  subscribeConfirm, subscribeMoving, subscribeOnboarding, subscribeScripting, subscribeSecret, subscribeToasts, toast,
 } from '../utils/feedback'
 
 // Toasts, the confirm step and the other windows of utils/feedback, drawn once in Root.
@@ -15,8 +18,10 @@ export function FeedbackHost() {
   const confirm = useSyncExternalStore(subscribeConfirm, currentConfirm)
   const moving = useSyncExternalStore(subscribeMoving, currentMoving)
   const scripting = useSyncExternalStore(subscribeScripting, currentScripting)
+  const onboarding = useSyncExternalStore(subscribeOnboarding, currentOnboarding)
   const secret = useSyncExternalStore(subscribeSecret, currentSecret)
   const [busy, setBusy] = useState(false)
+  const closeToast = (id: number) => setToasts(currentToasts().filter((t) => t.id !== id))
 
   return (
     <>
@@ -25,7 +30,12 @@ export function FeedbackHost() {
           <div key={t.id} role={t.error ? 'alert' : 'status'} className="pointer-events-auto flex items-start gap-3 rounded-xl border border-border bg-bg p-3 text-sm text-text-1 shadow-md">
             {t.error ? <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" strokeWidth={1.5} /> : <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-600" strokeWidth={1.5} />}
             <span className="min-w-0 flex-1 wrap-break-word">{t.text}</span>
-            <button type="button" aria-label="Close" onClick={() => setToasts(currentToasts().filter((x) => x.id !== t.id))} className="cursor-pointer text-text-3 hover:text-text-1">
+            {t.action && (
+              <button type="button" onClick={() => { closeToast(t.id); t.action?.run() }} className="shrink-0 cursor-pointer text-accent transition hover:text-accent-hover">
+                {t.action.label}
+              </button>
+            )}
+            <button type="button" aria-label="Close" onClick={() => closeToast(t.id)} className="cursor-pointer text-text-3 hover:text-text-1">
               <X className="size-4" strokeWidth={1.5} />
             </button>
           </div>
@@ -52,6 +62,9 @@ export function FeedbackHost() {
       )}
       </ModalPresence>
       <ModalPresence>{moving && <GroupPickerDialog hostIds={moving} onClose={() => changeGroup(null)} />}</ModalPresence>
+      <ModalPresence>{onboarding?.kind === 'hand_over' && <HandOverDialog devices={onboarding.devices} onClose={() => showOnboardingWindow(null)} />}</ModalPresence>
+      <ModalPresence>{onboarding?.kind === 'date' && <HandOverDateDialog hostIds={onboarding.hostIds} onClose={() => showOnboardingWindow(null)} />}</ModalPresence>
+      <ModalPresence>{onboarding?.kind === 'name' && <ChangeNameDialog hostId={onboarding.hostId} onClose={() => showOnboardingWindow(null)} />}</ModalPresence>
       <ModalPresence>{scripting && <RunScriptDialog key={scripting.hostIds.join()} {...scripting} onClose={() => askRunScript(null)} />}</ModalPresence>
       <ModalPresence>
       {secret && (

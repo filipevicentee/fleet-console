@@ -4,7 +4,7 @@ import { ChevronDown, Search, X } from 'lucide-react'
 import { useMe } from '../api/auth'
 import { hostSearchText } from '../api/fleet'
 import { appSearchText, useAppActions, useAppList } from '../lists/apps'
-import { useDeviceActions, useDeviceList } from '../lists/devices'
+import { useDeviceActions, useDeviceList, type Device } from '../lists/devices'
 import { groupSearchText, useGroupActions, useGroupList } from '../lists/groups'
 import { policySearchText, usePolicyActions, usePolicyList } from '../lists/policies'
 import { scriptSearchText, useScriptActions, useScriptList } from '../lists/scripts'
@@ -25,9 +25,21 @@ const SHOWN = 5
 
 type ListPath = '/devices' | '/groups' | '/policies' | '/scripts' | '/app-catalog'
 type Hit = { id: number; name: string; detail: string; actions: MenuItem[] }
-type Section = { path: ListPath; label: string; total: number; hits: Hit[]; error: Error | null }
+// Where all of them are listed: a page with tabs has one link for each that has some.
+type More = { label: string; tab?: 'onboarding' }
+type Section = { path: ListPath; label: string; total: number; hits: Hit[]; error: Error | null; more?: More[] }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+function moreDevices(found: Device[]): More[] {
+  const onboarding = found.filter((d) => d.onboarding).length
+  const inUse = found.length - onboarding
+  const all = (n: number) => (n === 1 ? 'Show 1 device' : `Show all ${n} devices`)
+  return [
+    ...(inUse ? [{ label: `${all(inUse)}${onboarding ? ' in use' : ''}` }] : []),
+    ...(onboarding ? [{ label: `${all(onboarding)} in onboarding`, tab: 'onboarding' as const }] : []),
+  ]
+}
 
 function useSections(q: string) {
   const withApps = canOpen('/app-catalog', useMe().data)
@@ -72,7 +84,10 @@ function useSections(q: string) {
   return {
     loading: [devices, groups, policies, scripts, apps].some((l) => l.loading),
     sections: [
-      section('/devices', 'Devices', devices, hostSearchText, (d) => d.display_name, (d) => [d.used_by, d.group, d.platform_label], deviceActions),
+      {
+        ...section('/devices', 'Devices', devices, hostSearchText, (d) => d.display_name, (d) => [d.onboarding && 'Onboarding', d.used_by, d.group, d.platform_label], deviceActions),
+        more: moreDevices(searched(devices.all, q, hostSearchText)),
+      },
       section('/groups', 'Groups', groups, groupSearchText, (g) => g.name, (g) => [count(g.devices, 'device', 'devices'), count(g.policies, 'policy', 'policies')], groupActions),
       section('/policies', 'Policies', policies, policySearchText, (p) => p.name, (p) => [p.platform.join(', ').replace(/^All$/, 'Every platform'), p.failing > 0 && `${p.failing} failing`, p.builtin && 'Built-in'], policyActions),
       section('/scripts', 'Scripts', scripts, scriptSearchText, (s) => s.name, (s) => [s.platform], scriptActions),
@@ -189,11 +204,13 @@ function Results({ text, menu, floating, onMenu, onDone }: { text: string; menu:
           })}
         </ul>
         {s.total > s.hits.length && (
-          <div data-hit className="flex">
-            <Link to={s.path} search={{ q }} onClick={onDone} className={`${rowLook} text-sm text-accent hover:bg-hover`}>
-              Show all {s.total} {s.label.toLowerCase()}
-            </Link>
-          </div>
+          (s.more ?? [{ label: `Show all ${s.total} ${s.label.toLowerCase()}` }]).map((m) => (
+            <div key={m.label} data-hit className="flex">
+              <Link to={s.path} search={{ q, tab: m.tab }} onClick={onDone} className={`${rowLook} text-sm text-accent hover:bg-hover`}>
+                {m.label}
+              </Link>
+            </div>
+          ))
         )}
       </section>
     ))
