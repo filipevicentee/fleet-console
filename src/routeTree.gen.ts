@@ -36,6 +36,7 @@ import { Route as SoftwareIndexRouteImport } from './routes/software.index'
 import { Route as AppCatalogIdIndexRouteImport } from './routes/app-catalog.$id.index'
 import { Route as AppCatalogIdEditRouteImport } from './routes/app-catalog.$id.edit'
 import { Route as DevicesIdIndexRouteImport } from './routes/devices.$id.index'
+import { Route as DevicesIdAssistRouteImport } from './routes/devices.$id.assist'
 import { Route as DevicesIdEditRouteImport } from './routes/devices.$id.edit'
 import { Route as GroupsIdIndexRouteImport } from './routes/groups.$id.index'
 import { Route as GroupsIdEditRouteImport } from './routes/groups.$id.edit'
@@ -195,6 +196,11 @@ const DevicesIdIndexRoute = DevicesIdIndexRouteImport.update({
   path: '/devices/$id/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevicesIdAssistRoute = DevicesIdAssistRouteImport.update({
+  id: '/devices/$id/assist',
+  path: '/devices/$id/assist',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevicesIdEditRoute = DevicesIdEditRouteImport.update({
   id: '/devices/$id/edit',
   path: '/devices/$id/edit',
@@ -341,6 +347,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof SettingsIndexRoute
   '/software/': typeof SoftwareIndexRoute
   '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
+  '/devices/$id/assist': typeof DevicesIdAssistRoute
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
   '/policies/$id/edit': typeof PoliciesIdEditRoute
@@ -393,6 +400,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsIndexRoute
   '/software': typeof SoftwareIndexRoute
   '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
+  '/devices/$id/assist': typeof DevicesIdAssistRoute
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
   '/policies/$id/edit': typeof PoliciesIdEditRoute
@@ -446,6 +454,7 @@ export interface FileRoutesById {
   '/settings/': typeof SettingsIndexRoute
   '/software/': typeof SoftwareIndexRoute
   '/app-catalog/$id/edit': typeof AppCatalogIdEditRoute
+  '/devices/$id/assist': typeof DevicesIdAssistRoute
   '/devices/$id/edit': typeof DevicesIdEditRoute
   '/groups/$id/edit': typeof GroupsIdEditRoute
   '/policies/$id/edit': typeof PoliciesIdEditRoute
@@ -500,6 +509,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/software/'
     | '/app-catalog/$id/edit'
+    | '/devices/$id/assist'
     | '/devices/$id/edit'
     | '/groups/$id/edit'
     | '/policies/$id/edit'
@@ -552,6 +562,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/software'
     | '/app-catalog/$id/edit'
+    | '/devices/$id/assist'
     | '/devices/$id/edit'
     | '/groups/$id/edit'
     | '/policies/$id/edit'
@@ -604,6 +615,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/software/'
     | '/app-catalog/$id/edit'
+    | '/devices/$id/assist'
     | '/devices/$id/edit'
     | '/groups/$id/edit'
     | '/policies/$id/edit'
@@ -657,6 +669,7 @@ export interface RootRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SoftwareIndexRoute: typeof SoftwareIndexRoute
   AppCatalogIdEditRoute: typeof AppCatalogIdEditRoute
+  DevicesIdAssistRoute: typeof DevicesIdAssistRoute
   DevicesIdEditRoute: typeof DevicesIdEditRoute
   GroupsIdEditRoute: typeof GroupsIdEditRoute
   PoliciesIdEditRoute: typeof PoliciesIdEditRoute
@@ -875,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevicesIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/devices/$id/assist': {
+      id: '/devices/$id/assist'
+      path: '/devices/$id/assist'
+      fullPath: '/devices/$id/assist'
+      preLoaderRoute: typeof DevicesIdAssistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/devices/$id/edit': {
       id: '/devices/$id/edit'
       path: '/devices/$id/edit'
@@ -1065,6 +1085,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SoftwareIndexRoute: SoftwareIndexRoute,
   AppCatalogIdEditRoute: AppCatalogIdEditRoute,
+  DevicesIdAssistRoute: DevicesIdAssistRoute,
   DevicesIdEditRoute: DevicesIdEditRoute,
   GroupsIdEditRoute: GroupsIdEditRoute,
   PoliciesIdEditRoute: PoliciesIdEditRoute,

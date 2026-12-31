@@ -94,3 +94,8 @@ export async function apiText(path: string): Promise<string> {
 export async function apiBytes(path: string) {
   return (await request('GET', path)).bytes
 }
+
+// For a page that is being closed: the browser still sends this, and nobody is left to read the answer.
+export function tellOnTheWayOut(path: string) {
+  void fetch(BASE + path, { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${getToken() ?? ''}` } }).catch(() => {})
+}

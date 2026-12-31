@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ModalPresence } from '../../components/Modal'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { Ban, ChevronDown, Download, Eraser, ExternalLink, FileCode, KeyRound, Lock, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
+import { Ban, ChevronDown, Download, Eraser, ExternalLink, FileCode, KeyRound, Lock, MonitorUp, Network, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react'
 import { canEdit, isAdmin, useMe } from '../../api/auth'
 import {
   isWindows, markerOf, platformLabel, useEraseStatus, useGroupAssignments, useGroups, useHost, useHostApps, useHostScriptActivities, useHostSoftware, useHostUsedBy, currentVersionText, useOnboarding,
@@ -320,6 +320,7 @@ export default function DevicePage() {
   const actions: MenuItem[] = [
     { label: 'Change group', icon: Network, onSelect: open('group') },
     { label: 'Run script', icon: FileCode, onSelect: () => askRunScript({ hostIds: [id] }) },
+    ...(windows && isAdmin(me) ? [{ label: 'Remote assist', icon: MonitorUp, onSelect: () => navigate({ to: '/devices/$id/assist', params: { id: idParam } }) }] : []),
     { label: 'Restart', icon: RotateCcw, onSelect: open('restart') },
     { label: 'Shut down', icon: Power, onSelect: open('shutdown') },
     ...(windows

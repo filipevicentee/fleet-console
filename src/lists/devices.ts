@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
-import { CalendarDays, ExternalLink, Network, PackageCheck, Pencil, RefreshCw, UserPen } from 'lucide-react'
+import { CalendarDays, ExternalLink, MonitorUp, Network, PackageCheck, Pencil, RefreshCw, UserPen } from 'lucide-react'
 import { refetchHosts } from '../api/actions'
-import { canEdit, useMe } from '../api/auth'
+import { canEdit, isAdmin, useMe } from '../api/auth'
 import {
   isWindows, platformLabel, useAllHosts, useGroupAssignments, useGroups, useOnboarding, usedBy, type Group, type GroupAssignments, type Host, type Onboarding,
 } from '../api/fleet'
@@ -46,7 +46,8 @@ export const refetchDevices = (ids: number[]) => runAction(() => refetchHosts(id
 
 export function useDeviceActions() {
   const navigate = useNavigate()
-  const editable = canEdit(useMe().data)
+  const { data: me } = useMe()
+  const editable = canEdit(me)
   return (device: Device): MenuItem[] => {
     const { id } = device
     const params = { id: String(id) }
@@ -65,6 +66,7 @@ export function useDeviceActions() {
               : []),
           ]
         : []),
+      ...(isAdmin(me) && isWindows(device.platform) ? [{ label: 'Remote assist', icon: MonitorUp, onSelect: () => navigate({ to: '/devices/$id/assist', params }) }] : []),
       // Fleet lets observers ask for fresh details too.
       { label: 'Refetch', icon: RefreshCw, onSelect: () => refetchDevices([id]) },
     ]

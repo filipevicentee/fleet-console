@@ -32,6 +32,20 @@ const app = (before: string, after = '') => (d: Details) => `${before} ${quoted(
 const script = (d: Details) => quoted(d.script_name, 'a one-time script')
 const ON_FAILURE: Record<string, string> = { check: 'check only', notify: 'notify', script: 'run a script' }
 
+// The server adds what became of a session when the entry is listed.
+const ASSIST_NOT_STARTED: Record<string, string> = {
+  declined: 'the person declined',
+  failed: 'the device could not share its screen',
+  expired: 'nobody answered',
+  withdrawn: 'withdrawn before an answer',
+}
+const assistOutcome = (d: Details) => {
+  if (d.status === 'live') return ': still open'
+  if (!d.started) return ASSIST_NOT_STARTED[text(d.end_reason)] ? `: ${ASSIST_NOT_STARTED[text(d.end_reason)]}` : ''
+  const minutes = Math.round(Number(d.seconds) / 60)
+  return `: ${d.mode === 'direct' ? '' : 'accepted, '}${minutes < 1 ? 'less than a minute' : minutes === 1 ? '1 minute' : `${minutes} minutes`}`
+}
+
 const KINDS: Record<string, [Area, (d: Details) => string]> = {
   user_logged_in: ['signin', said('Signed in')],
   user_failed_login: ['signin', (d) => `Failed to sign in as ${text(d.email) || 'someone'}`],
@@ -52,6 +66,7 @@ const KINDS: Record<string, [Area, (d: Details) => string]> = {
   took_back_device_hand_over: ['devices', said('Undid the hand-over of the device')],
   set_device_hand_over_date: ['devices', (d) => (text(d.date) ? `Set the hand-over date to ${handOverDay({ due_on: text(d.date) })}` : 'Removed the hand-over date')],
   requested_account_name_change: ['devices', (d) => `Asked for the account ${quoted(d.account, '')} to be ${text(d.new_account) ? `called ${quoted(d.new_account, '')} and ` : ''}shown as ${quoted(d.shown_as, '')}`],
+  requested_remote_assist: ['devices', (d) => `${d.mode === 'direct' ? "Asked to connect directly to the device" : "Asked to help on the device"}${assistOutcome(d)}`],
   paused_agent_protection: ['devices', said('Paused agent protection on the device')],
   resumed_agent_protection: ['devices', said('Turned agent protection back on for the device')],
 

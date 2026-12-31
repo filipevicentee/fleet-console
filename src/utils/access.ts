@@ -22,6 +22,7 @@ const PAGES: Record<PagePath, Access> = {
   '/devices': 'everyone',
   '/devices/$id': 'everyone',
   '/devices/$id/edit': 'editors',
+  '/devices/$id/assist': 'admins',
 
   '/groups': 'everyone',
   '/groups/$id': 'everyone',
